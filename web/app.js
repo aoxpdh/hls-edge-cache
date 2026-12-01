@@ -55,7 +55,7 @@
 
   async function showLocations() {
     try {
-      const response = await fetch('/locations.json');
+      const response = await fetch('/locations.json?v=2');
       if (!response.ok) return;
       const locations = await response.json();
       for (const route of Object.keys(routes)) {
@@ -92,25 +92,25 @@
       summaries[name] = summary;
       route.card.classList.toggle('is-current', current?.route === name);
       route.frame.textContent = summary ? formatMs(summary.median) : '—';
-      route.requests.textContent = summary ? `${samples.at(-1).originRequests}건` : '—';
-      route.samplesEl.textContent = `측정 ${samples.length}회`;
+      route.requests.textContent = summary ? String(samples.at(-1).originRequests) : '—';
+      route.samplesEl.textContent = `${samples.length} ${samples.length === 1 ? 'run' : 'runs'}`;
       if (samples.length > 1) {
         route.samplesEl.textContent += ` · ${summary.min.toFixed(1)}–${formatMs(summary.max)}`;
       }
     }
 
     if (Object.values(routes).some(route => route.samples.length < MIN_COMPARISON_RUNS)) {
-      comparisonEl.textContent = '두 재생 버튼을 각각 3번 이상 눌러 시간을 비교해 보세요.';
+      comparisonEl.textContent = `Run each route at least ${MIN_COMPARISON_RUNS} times to compare.`;
       return;
     }
     const { origin, cache } = summaries;
     if (origin.min <= cache.max && cache.min <= origin.max) {
-      comparisonEl.textContent = '걸린 시간의 범위가 겹쳐요. 재생할 때마다 더 빠른 방법이 달라질 수 있어요.';
+      comparisonEl.textContent = 'The measured ranges overlap. Either route can be faster on a given run.';
       return;
     }
     const difference = origin.median - cache.median;
-    const faster = difference > 0 ? '캐시' : '원본';
-    comparisonEl.textContent = `이번 측정에서는 ${faster}에서 재생할 때 첫 화면이 ${formatMs(Math.abs(difference))} 더 빨리 떴어요.`;
+    const faster = difference > 0 ? 'Edge cache' : 'Origin';
+    comparisonEl.textContent = `${faster} reached the first frame ${formatMs(Math.abs(difference))} sooner at the median.`;
   }
 
   // ---- Helpers ------------------------------------------------------------
@@ -219,7 +219,7 @@
     const route = routes[attempt.route];
     route.samples.push({ firstFrameMs: attempt.firstFrameMs, originRequests });
     publishResult(attempt.playbackId, attempt.firstFrameMs, null);
-    setStatus(video.paused ? 'paused' : 'playing', video.paused ? '일시 정지' : '재생 중');
+    setStatus(video.paused ? 'paused' : 'playing', video.paused ? 'Paused' : 'Playing');
     renderResults();
   }
 
@@ -266,10 +266,10 @@
     const update = (state, text) => () => {
       if (isCurrent(attempt) && attempt.firstFrameMs !== null && attempt.error === null) setStatus(state, text);
     };
-    video.addEventListener('playing', update('playing', '재생 중'), { signal });
-    video.addEventListener('pause', update('paused', '일시 정지'), { signal });
-    video.addEventListener('waiting', update('loading', '영상 불러오는 중…'), { signal });
-    video.addEventListener('ended', update('paused', '재생 완료'), { signal });
+    video.addEventListener('playing', update('playing', 'Playing'), { signal });
+    video.addEventListener('pause', update('paused', 'Paused'), { signal });
+    video.addEventListener('waiting', update('loading', 'Buffering…'), { signal });
+    video.addEventListener('ended', update('paused', 'Playback ended'), { signal });
     video.addEventListener(
       'error',
       () => {
@@ -304,29 +304,29 @@
     playbackIdEl.textContent = attempt.playbackId;
 
     if (!Hls) {
-      fail(attempt, '플레이어를 불러오지 못했어요. 페이지를 새로고침해 주세요.');
+      fail(attempt, 'Could not load the player. Refresh the page to retry.');
       return;
     }
     if (!Hls.isSupported()) {
-      fail(attempt, '이 브라우저에서 영상을 재생할 수 없어요.');
+      fail(attempt, 'This browser does not support HLS playback in this player.');
       return;
     }
 
     if (routeName === 'cache') {
-      setStatus('loading', '캐시에 영상을 준비하는 중…');
-      attempt.timeoutId = setTimeout(() => fail(attempt, '캐시 준비 시간이 초과됐어요.'), FIRST_FRAME_TIMEOUT_MS);
+      setStatus('loading', 'Warming the edge cache…');
+      attempt.timeoutId = setTimeout(() => fail(attempt, 'The edge cache took too long to warm.'), FIRST_FRAME_TIMEOUT_MS);
       try {
         const response = await fetch('/demo/warm', { method: 'POST', signal: attempt.listeners.signal });
         if (!response.ok) throw new Error('cache warming failed');
       } catch {
-        if (isCurrent(attempt)) fail(attempt, '캐시를 준비하지 못했어요. 다시 시도해 주세요.');
+        if (isCurrent(attempt)) fail(attempt, 'Could not warm the edge cache. Try again.');
         return;
       }
       if (!isCurrent(attempt) || attempt.error) return;
       clearTimeout(attempt.timeoutId);
     }
 
-    setStatus('loading', '재생을 준비하는 중…');
+    setStatus('loading', 'Preparing the player…');
     video.controls = true;
     watchPlaybackState(attempt);
 
@@ -336,7 +336,7 @@
     session.attempt = attempt;
     const hls = session.hls;
     attempt.hls = hls;
-    attempt.timeoutId = setTimeout(() => fail(attempt, '플레이어 준비 시간이 초과됐어요.'), FIRST_FRAME_TIMEOUT_MS);
+    attempt.timeoutId = setTimeout(() => fail(attempt, 'The player took too long to initialize.'), FIRST_FRAME_TIMEOUT_MS);
     const canceled = new Promise(resolve => {
       attempt.listeners.signal.addEventListener('abort', resolve, { once: true });
     });
@@ -344,16 +344,16 @@
       if (!pending) hls.attachMedia(video);
       await Promise.race([session.ready, canceled]);
     } catch {
-      fail(attempt, '플레이어를 준비하지 못했어요. 다시 시도해 주세요.');
+      fail(attempt, 'Could not initialize the player. Try again.');
       return;
     }
     if (!isCurrent(attempt) || attempt.error) return;
     clearTimeout(attempt.timeoutId);
 
-    setStatus('loading', '첫 화면을 불러오는 중…');
+    setStatus('loading', 'Loading the first frame…');
     watchFirstFrame(attempt);
     attempt.timeoutId = setTimeout(() => {
-      fail(attempt, '첫 화면을 불러오는 데 시간이 너무 오래 걸렸어요.');
+      fail(attempt, 'Timed out waiting for the first frame.');
     }, FIRST_FRAME_TIMEOUT_MS);
 
     attempt.startAt = performance.now();
@@ -365,7 +365,7 @@
         // AbortError means the load was interrupted (restart or teardown);
         // real failures surface through the hls.js or media error paths.
         if (err && err.name === 'AbortError') return;
-        fail(attempt, '재생을 시작하지 못했어요. 다시 시도해 주세요.');
+        fail(attempt, 'Could not start playback. Try again.');
       });
     }
   }
@@ -374,8 +374,8 @@
 
   publishResult(null, null, null);
 
-  if (!hasFrameCallback) aboutEl.textContent += ' 이 브라우저에서는 첫 화면 시간이 대략적인 값이에요.';
-  if (!Hls) setStatus('error', '플레이어를 불러오지 못했어요.');
+  if (!hasFrameCallback) aboutEl.textContent += ' First-frame timing is approximate in this browser.';
+  if (!Hls) setStatus('error', 'Could not load the player.');
 
   for (const [name, route] of Object.entries(routes)) {
     route.button.addEventListener('click', () => start(name));

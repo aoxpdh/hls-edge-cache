@@ -1,76 +1,76 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'">
-  <title>HLS 캐시 실험실</title>
+  <title>HLS Edge Cache</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=2">
 </head>
 <body>
   <main class="workspace">
     <header class="intro">
-      <p class="brand"><span class="brand-mark" aria-hidden="true"></span> HLS 캐시 실험실</p>
-      <h1>같은 영상, 두 가지 재생 방법</h1>
-      <p class="lede">지금 쓰는 기기와 인터넷 연결에서 어느 쪽이 더 빨리 시작되는지 비교해 보세요.</p>
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div>
+        <h1>HLS Edge Cache</h1>
+        <p class="lede">Compare video startup from an origin server and a warm edge cache.</p>
+      </div>
     </header>
 
     <div class="demo">
-      <section class="clip" aria-label="영상 플레이어">
+      <section class="clip" aria-label="Video player">
         <div class="player">
-          <video id="video" aria-label="CHARGE 하이라이트" muted playsinline preload="none" poster="/poster.jpg?v=charge"></video>
+          <video id="video" aria-label="Excerpt from CHARGE" muted playsinline preload="none" poster="/poster.jpg?v=charge"></video>
         </div>
         <div class="clip-meta">
           <div>
             <h2>CHARGE</h2>
-            <p>하이라이트 60초 <span aria-hidden="true">·</span> 720p</p>
+            <p>60-second excerpt · 720p</p>
           </div>
-          <p id="status" class="status" role="status" data-state="idle">재생 방법을 골라 주세요</p>
+          <p id="status" class="status" role="status" data-state="idle">Ready to play</p>
         </div>
       </section>
 
-      <section class="routes" aria-label="재생 경로 비교">
+      <section class="routes" aria-label="Playback comparison">
         <article id="origin-card" class="route route--origin">
-          <h2>원본 영상</h2>
-          <p id="origin-location" class="route-location">원본 서버</p>
-          <p class="route-path">재생할 때마다 원본 서버에서 영상을 가져와요.</p>
-          <button id="start-origin" type="button">원본에서 재생</button>
+          <h2>Origin</h2>
+          <p id="origin-location" class="route-location">Origin server</p>
           <dl class="metrics">
-            <div><dt>첫 화면 시간</dt><dd id="origin-first-frame">—</dd></div>
-            <div><dt>최근 원본 응답</dt><dd id="origin-requests">—</dd></div>
+            <div><dt>First frame</dt><dd id="origin-first-frame">—</dd></div>
+            <div><dt>Origin responses</dt><dd id="origin-requests">—</dd></div>
           </dl>
-          <p id="origin-samples" class="samples">측정 0회</p>
+          <p id="origin-samples" class="samples">0 runs</p>
+          <button id="start-origin" type="button">Play from origin</button>
         </article>
 
         <article id="cache-card" class="route route--cache">
-          <h2>미리 저장한 영상</h2>
-          <p id="cache-location" class="route-location">중간 서버의 메모리</p>
-          <p class="route-path">재생 전에 복사해 둔 영상(캐시)을 가져와요.</p>
-          <button id="start" type="button">캐시에서 재생</button>
+          <h2>Edge cache</h2>
+          <p id="cache-location" class="route-location">Edge server memory</p>
           <dl class="metrics">
-            <div><dt>첫 화면 시간</dt><dd id="first-frame">—</dd></div>
-            <div><dt>최근 원본 응답</dt><dd id="cache-requests">—</dd></div>
+            <div><dt>First frame</dt><dd id="first-frame">—</dd></div>
+            <div><dt>Origin responses</dt><dd id="cache-requests">—</dd></div>
           </dl>
-          <p id="cache-samples" class="samples">측정 0회</p>
+          <p id="cache-samples" class="samples">0 runs</p>
+          <button id="start" type="button">Play from cache</button>
         </article>
-        <p id="comparison" class="comparison" role="status">두 재생 버튼을 각각 3번 이상 눌러 시간을 비교해 보세요.</p>
+        <p id="comparison" class="comparison" role="status">Run each route at least 3 times to compare.</p>
       </section>
     </div>
 
     <footer class="footer">
-      <p id="about">영상 요청부터 첫 장면이 보일 때까지 걸린 시간을 재요. 여러 번 재생하면 가운데 값(중앙값)을 보여줘요. ‘최근 원본 응답’은 마지막 재생에서 첫 장면이 보이기 전까지 원본 서버가 응답한 횟수예요.</p>
       <details>
-        <summary>측정 정보</summary>
-        <p>재생 ID <code id="playback-id">—</code></p>
+        <summary>Measurement details</summary>
+        <p id="about">First frame is the median time from the playlist request to the first video frame. Origin responses are counted before that frame on the latest run. The cache is warmed before timing begins.</p>
+        <p>Playback ID <code id="playback-id">—</code></p>
       </details>
-      <p lang="en"><a href="https://www.youtube.com/watch?v=UXqq0ZvbOnk">CHARGE</a> © 2022 Blender Foundation.
+      <p><a href="https://www.youtube.com/watch?v=UXqq0ZvbOnk">CHARGE</a> © 2022 Blender Foundation.
         Excerpt and poster adapted from the film under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
     </footer>
   </main>
 
   <script src="/assets/hls.min.js"></script>
-  <script src="/app.js?v=3"></script>
+  <script src="/app.js?v=4"></script>
 </body>
 </html>

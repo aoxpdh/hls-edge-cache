@@ -1,4 +1,4 @@
 {
-  "origin": "원본 서버",
-  "cache": "중간 서버의 메모리"
+  "origin": "Origin server",
+  "cache": "Edge server memory"
 }
