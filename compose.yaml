@@ -1,0 +1,28 @@
+name: hls-edge-cache
+
+services:
+  edge:
+    build: .
+    environment:
+      LISTEN_ADDR: ":8080"
+      ORIGIN_URL: "${ORIGIN_URL:-http://origin:8080}"
+      WEB_ROOT: /app/web
+      CACHE_POLICY: "${CACHE_POLICY:-startup-reserved}"
+    ports:
+      - "127.0.0.1:${EDGE_PORT:-8080}:8080"
+    depends_on:
+      - origin
+
+  origin:
+    image: nginx:1.28-alpine
+    volumes:
+      - type: bind
+        source: ./origin.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+      - type: bind
+        source: "${HLS_MEDIA_DIR:-../자료/hls}"
+        target: /srv/hls
+        read_only: true
+        bind:
+          create_host_path: false
