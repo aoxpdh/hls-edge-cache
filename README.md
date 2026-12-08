@@ -65,3 +65,42 @@ Select `lru` to use a single 32 MiB cache for the same workload. Changing the se
 CACHE_POLICY=lru docker compose up -d edge
 CACHE_POLICY=startup-reserved docker compose up -d edge
 ```
+
+## Collapsed forwarding
+
+When several viewers miss the same object at once, the edge sends one request to the origin and every other request waits for that fill (collapsed forwarding, as CDNs do). Waiting responses carry `Cache-Status: edge; fwd=uri-miss; collapsed` ([RFC 9211](https://www.rfc-editor.org/rfc/rfc9211)), and their log lines name the fill in `fill_request_id`.
+
+- The fill is detached from every client and has its own 30-second timeout. A viewer that leaves does not cancel it for the others, and the body is still stored.
+- The body is stored before the fill is released, so a later miss finds it in the cache.
+- Origin failures are shared: every waiter gets the same 502 (or 504 after the timeout), and the next miss tries again.
+- A client that disconnects is logged as `499`, not as an origin error.
+- Range, HEAD and `X-Cache-Mode: bypass` requests never join a fill. An over-capacity 200 streams to the request that started the fill, and the others fetch it on their own.
+- `COALESCE=off` gives every miss its own origin request, for comparison.
+
+## Experiments
+
+Each experiment runs in its own Compose project and port, so the demo stack is not touched. The origin container adds a `netem` delay (and optional loss) to its outgoing traffic only, so requests and ACKs from the edge are not delayed and the edge–origin RTT equals the delay.
+
+```sh
+python3 experiments/collapse/run.py --out results/collapse-loss0 --viewers 1 10 50 --reps 10
+python3 experiments/collapse/analyze.py results/collapse-loss0 --figure collapse.png
+python3 experiments/tcp/run.py --out results/tcp-loss0 --reps 20
+python3 experiments/tcp/analyze.py results/tcp-loss0
+```
+
+### Collapsed forwarding with N viewers starting together
+
+For each repetition the edge restarts with an empty cache, and N viewers request the playlist, init segment and the first two media segments on their own keep-alive connections at the same instant. RTT 80 ms, 10 repetitions per cell, all 120 bursts succeeded. Times run from each viewer's first request to the end of `segment-000`. [Summary](docs/results/collapse-loss0.json) · [1% loss](docs/results/collapse-loss1.json)
+
+| Origin loss | Viewers | Origin requests, off → on | Origin bytes | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0% | 1 | 4 → 4 | 1.57 → 1.57 MB | 832 → 837 ms | 895 → 842 ms |
+| 0% | 10 | 36.5 → 4 | 12.9 → 1.57 MB | 921 → 863 ms | 1,053 → 880 ms |
+| 0% | 50 | 160 → 4 | 46.4 → 1.57 MB | 1,561 → 977 ms | 3,378 → 990 ms |
+| 1% | 50 | 157 → 4 | 44.4 → 1.57 MB | 1,796 → 1,449 ms | 4,518 → 5,376 ms |
+
+![Origin requests and p95 time to the first segment with and without collapsed forwarding](docs/results/collapse.png)
+
+Without collapsing, origin load grows with the audience (some late viewers hit objects that an earlier viewer had already stored, hence fewer than 4N requests). With it, a burst costs the same four requests at any size. At 0% loss and 50 viewers, the slowest viewer in a burst finished 2.5–3.0 s sooner (95% bootstrap interval over repetitions).
+
+With 1% loss the medians still improve, but the p95 does not. All waiters share one TCP transfer, so when that transfer waits for a retransmission timeout, every viewer waits with it (fate sharing). Ten repetitions are too few to estimate this tail; it is the next measurement to repeat.

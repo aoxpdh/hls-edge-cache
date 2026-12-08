@@ -1,0 +1,4 @@
+
+# Raw experiment output (summaries and figures are copied to docs/results)
+/results/
+__pycache__/

@@ -1,0 +1,32 @@
+# Isolated fixture for the collapsed-forwarding experiment. It never touches the demo stack.
+name: hls-collapse
+
+services:
+  origin:
+    build:
+      context: .
+      dockerfile: origin.Dockerfile
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - type: bind
+        source: ../../origin.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+      - type: bind
+        source: "${HLS_MEDIA_DIR:-../../../자료/hls}"
+        target: /srv/hls
+        read_only: true
+
+  edge:
+    build: ../..
+    environment:
+      LISTEN_ADDR: ":8080"
+      ORIGIN_URL: http://origin:8080
+      WEB_ROOT: /app/web
+      CACHE_POLICY: startup-reserved
+      COALESCE: "${COALESCE:-on}"
+    ports:
+      - "127.0.0.1:${COLLAPSE_PORT:-18090}:8080"
+    depends_on:
+      - origin

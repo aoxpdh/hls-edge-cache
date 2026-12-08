@@ -95,12 +95,19 @@ func TestMissThenHit(t *testing.T) {
 	}
 	entries := json.NewDecoder(&logs)
 	for _, want := range []mediaLog{
-		{missID, "player-1.abc", segmentPath, "MISS", 200, int64(len(body)), missID},
-		{hitID, "player_2", segmentPath, "HIT", 200, int64(len(body)), ""},
+		{RequestID: missID, PlaybackID: "player-1.abc", Path: segmentPath, Result: "MISS", Status: 200, Bytes: int64(len(body)), FillID: missID},
+		{RequestID: hitID, PlaybackID: "player_2", Path: segmentPath, Result: "HIT", Status: 200, Bytes: int64(len(body))},
 	} {
 		var got mediaLog
-		if err := entries.Decode(&got); err != nil || got != want {
-			t.Fatalf("log = %+v (%v), want %+v", got, err, want)
+		if err := entries.Decode(&got); err != nil {
+			t.Fatal(err)
+		}
+		if (want.Result == "MISS") != (got.FillMS > 0) {
+			t.Fatalf("fill_ms = %v for %s", got.FillMS, got.Result)
+		}
+		got.FillMS = 0
+		if got != want {
+			t.Fatalf("log = %+v, want %+v", got, want)
 		}
 	}
 	if err := entries.Decode(&mediaLog{}); err != io.EOF {

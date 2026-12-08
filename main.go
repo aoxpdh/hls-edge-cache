@@ -27,6 +27,13 @@ func main() {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	edge := newEdge(origin, transport, envOr("WEB_ROOT", "web"), cacheCapacity, startupCapacity, os.Stdout)
+	switch envOr("COALESCE", "on") {
+	case "on":
+	case "off":
+		edge.noCollapse = true
+	default:
+		log.Fatal("COALESCE must be on or off")
+	}
 	server := &http.Server{
 		Addr:              envOr("LISTEN_ADDR", ":8080"),
 		Handler:           edge,

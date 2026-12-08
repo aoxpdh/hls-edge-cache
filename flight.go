@@ -8,13 +8,14 @@ import (
 
 // fillResult is the outcome of one shared origin fill.
 type fillResult struct {
-	fillID  string // request ID the origin saw for this fill
-	body    []byte // complete 200 body, or a small non-200 body shared with every waiter
-	status  int    // origin status when the response is shared
-	stored  bool   // the body was added to the cache
-	cached  bool   // a concurrent fill had already stored the object; no origin request
-	failure int    // 502 or 504 when the origin request failed
-	message string // error text sent with failure
+	fillID  string  // request ID the origin saw for this fill
+	body    []byte  // complete 200 body, or a small non-200 body shared with every waiter
+	status  int     // origin status when the response is shared
+	stored  bool    // the body was added to the cache
+	cached  bool    // a concurrent fill had already stored the object; no origin request
+	failure int     // 502 or 504 when the origin request failed
+	message string  // error text sent with failure
+	fillMS  float64 // origin request to last body byte, for stored or shared bodies
 	// An unstorable 200 (too large or without verifiable length) is streamed to the
 	// leader only. Waiters fetch it on their own. The leader must close handoff.
 	handoff     *http.Response

@@ -150,6 +150,29 @@ func TestConcurrentMissesShareOneOriginRequest(t *testing.T) {
 	checkResponse(t, request(t, e, http.MethodGet, segmentPath, nil), 200, body, "edge; hit")
 }
 
+func TestCollapseOffSendsEveryMissToOrigin(t *testing.T) {
+	origin := newGatedOrigin(func(int32, *http.Request) (*http.Response, error) {
+		return originResponse(http.StatusOK, "segment"), nil
+	})
+	e := gatedEdge(t, origin, io.Discard)
+	e.noCollapse = true
+	wg, results := startGets(e, segmentPath, make([]context.Context, 5))
+	deadline := time.Now().Add(5 * time.Second)
+	for origin.calls.Load() < 5 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	close(origin.release)
+	wg.Wait()
+	for _, r := range results {
+		if r.code != http.StatusOK || r.body != "segment" {
+			t.Fatalf("got %+v", r)
+		}
+	}
+	if got := origin.calls.Load(); got != 5 {
+		t.Fatalf("origin calls = %d, want 5 without collapsing", got)
+	}
+}
+
 func TestLeaderCancelDoesNotFailWaiters(t *testing.T) {
 	body := "complete segment"
 	var logs safeBuffer

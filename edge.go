@@ -42,7 +42,9 @@ type edge struct {
 	cache         *byteCache
 	startupCache  *byteCache
 	fills         *flightGroup
-	logger        *log.Logger
+	// noCollapse gives every miss its own origin fill (COALESCE=off), for comparison.
+	noCollapse bool
+	logger     *log.Logger
 }
 
 func newEdge(origin *url.URL, transport http.RoundTripper, webRoot string, capacity, startupCapacity int, output io.Writer) *edge {
@@ -117,6 +119,9 @@ type mediaLog struct {
 	Bytes      int64  `json:"bytes"`
 	// FillID is the request ID of the shared origin fill this response waited for.
 	FillID string `json:"fill_request_id,omitempty"`
+	// FillMS is the time from sending the origin request to the last body byte,
+	// logged by the request that started the fill.
+	FillMS float64 `json:"fill_ms,omitempty"`
 }
 
 type mediaResponse struct {
@@ -212,7 +217,11 @@ func (e *edge) serveMedia(writer http.ResponseWriter, r *http.Request) {
 // serveMiss joins (or starts) the single origin fill for a complete GET miss.
 func (e *edge) serveMiss(w *mediaResponse, r *http.Request, entry *mediaLog, cache *byteCache) {
 	fillID := entry.RequestID
-	f, leader := e.fills.join(entry.Path, func() fillResult {
+	key := entry.Path
+	if e.noCollapse {
+		key += "#" + fillID // a key no other request shares
+	}
+	f, leader := e.fills.join(key, func() fillResult {
 		return e.fill(entry.Path, fillID, entry.PlaybackID, cache)
 	})
 	entry.Result = "MISS"
@@ -230,8 +239,11 @@ func (e *edge) serveMiss(w *mediaResponse, r *http.Request, entry *mediaLog, cac
 	}
 	res := f.result
 	entry.FillID = res.fillID
-	if leader && res.handoff != nil {
-		defer res.handoff.Body.Close()
+	if leader {
+		entry.FillMS = res.fillMS
+		if res.handoff != nil {
+			defer res.handoff.Body.Close()
+		}
 	}
 	if r.Context().Err() != nil {
 		return // logged as 499
@@ -274,7 +286,7 @@ func (e *edge) serveMiss(w *mediaResponse, r *http.Request, entry *mediaLog, cac
 
 // fill fetches one complete object from the origin for every client waiting on it.
 // It is detached from all client requests and bounded by its own timeout.
-func (e *edge) fill(p, fillID, playback string, cache *byteCache) fillResult {
+func (e *edge) fill(p, fillID, playback string, cache *byteCache) (out fillResult) {
 	result := fillResult{fillID: fillID}
 	// Another fill may have stored the object after this request missed the cache.
 	if body, ok := cache.get(p); ok {
@@ -297,6 +309,8 @@ func (e *edge) fill(p, fillID, playback string, cache *byteCache) fillResult {
 	if playback != "" {
 		request.Header.Set("X-Playback-ID", playback)
 	}
+	started := time.Now()
+	defer func() { out.fillMS = float64(time.Since(started).Microseconds()) / 1000 }()
 	response, err := e.client.Do(request)
 	if err != nil {
 		status := failureStatus(ctx, err)
