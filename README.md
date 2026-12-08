@@ -104,3 +104,27 @@ For each repetition the edge restarts with an empty cache, and N viewers request
 Without collapsing, origin load grows with the audience (some late viewers hit objects that an earlier viewer had already stored, hence fewer than 4N requests). With it, a burst costs the same four requests at any size. At 0% loss and 50 viewers, the slowest viewer in a burst finished 2.5–3.0 s sooner (95% bootstrap interval over repetitions).
 
 With 1% loss the medians still improve, but the p95 does not. All waiters share one TCP transfer, so when that transfer waits for a retransmission timeout, every viewer waits with it (fate sharing). Ten repetitions are too few to estimate this tail; it is the next measurement to repeat.
+
+### What a miss costs in TCP terms
+
+A miss for `segment-000` (572,116 B, 396 segments of 1,448 B) makes the edge fetch it over its single connection to the origin. The experiment recreates the edge each time and prepares that connection in one of five states, then measures the edge's origin fill time (`fill_ms`), the sender's state with `ss -tin`, and the first repetitions with `tcpdump` at the origin. RTT 80 ms, CUBIC, Linux default buffers. [Summaries](docs/results/)
+
+A cwnd-only slow-start model predicts the fill time from the window W0 the response starts with: it needs the smallest k with W0·(2^k − 1) ≥ 396 round trips, plus one for a new connection's handshake.
+
+| Connection state before the miss | W0 (segments) | Model | Measured median [range] | n |
+| --- | ---: | ---: | ---: | ---: |
+| New connection (handshake + slow start) | 10 | 560 ms | 699 [574, 744] ms | 20 |
+| Reused, carried only the 1 kB playlist | 10 | 480 ms | 577 [489, 589] ms | 20 |
+| Reused, just carried an 855 kB segment | ≈542 | 80 ms | 165 [82, 290] ms | 20 |
+| Same, then 1 s idle, `tcp_slow_start_after_idle=1` (default) | restart | 480 ms | 425 [415, 515] ms | 20 |
+| Same, then 1 s idle, `tcp_slow_start_after_idle=0` | ≈548 | 80 ms | 168 [89, 180] ms | 12 |
+
+![Segments per round trip from tcpdump, and measured fill time against the slow-start model](docs/results/tcp.png)
+
+- **Slow start is visible round by round.** After an idle restart the origin sent 9, 20, 40, 80, 160 and 219 segments in successive round trips, the IW10 doubling, and the last byte arrived after six round trips (506 ms).
+- **Flow control caps the same rounds.** On a new or barely used connection the fourth round stopped at 68 segments (≈98 kB) instead of 80, because the edge's receive window had not grown yet. The response then needs one more round trip than the cwnd model. Linux on the origin reported the connection as receive-window-limited for 37–42% of its sending time (`rwnd_limited` in `ss`). The usable window is min(cwnd, rwnd), not cwnd alone.
+- **A warm connection removes most of the cost.** After an 855 kB transfer the cwnd was ≈540 segments, more than the whole object, and the miss took two round trips (165 ms) instead of seven. The remaining round trip again comes from the receive window.
+- **Idle time throws the warm window away.** With the Linux default, 1 s of idle shrank the window back toward the initial window and the miss took 425 ms; with the restart disabled it stayed at 168 ms. For an edge that fetches segments every few seconds per stream, keeping origin connections warm is worth about 250 ms per miss on this path.
+- **Loss turns a miss into a tail.** With 1% loss on the origin's outgoing traffic the median miss on a new connection rose from 699 to 1,278 ms and on a warm one from 165 to 635 ms, and the p95 of both reached about 2.9 s. After the losses the cwnd ended at 47–67 segments instead of ≈540 (CUBIC's multiplicative decrease), so the next miss on that connection starts from a smaller window too.
+
+These are single-path container measurements: the real edge–origin path in the demo crosses the internet and its loss and receive windows differ.
