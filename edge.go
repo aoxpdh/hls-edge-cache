@@ -2,14 +2,17 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"mime"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"regexp"
 	"strconv"
@@ -23,13 +26,23 @@ var (
 	playbackID     = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 )
 
+const (
+	// statusClientClosed is logged (never sent) when the client went away first,
+	// following the nginx convention, so it is not mistaken for an origin failure.
+	statusClientClosed = 499
+	// sharedErrorLimit bounds the non-200 origin bodies that are shared with waiters.
+	sharedErrorLimit = 64 << 10
+)
+
 type edge struct {
-	origin       *url.URL
-	client       *http.Client
-	web          http.Handler
-	cache        *byteCache
-	startupCache *byteCache
-	logger       *log.Logger
+	origin        *url.URL
+	client        *http.Client
+	originTimeout time.Duration
+	web           http.Handler
+	cache         *byteCache
+	startupCache  *byteCache
+	fills         *flightGroup
+	logger        *log.Logger
 }
 
 func newEdge(origin *url.URL, transport http.RoundTripper, webRoot string, capacity, startupCapacity int, output io.Writer) *edge {
@@ -41,15 +54,16 @@ func newEdge(origin *url.URL, transport http.RoundTripper, webRoot string, capac
 		origin: origin,
 		client: &http.Client{
 			Transport: transport,
-			Timeout:   30 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
 		},
-		web:          http.FileServer(http.Dir(webRoot)),
-		cache:        newByteCache(capacity - startupCapacity),
-		startupCache: startupCache,
-		logger:       log.New(output, "", 0),
+		originTimeout: 30 * time.Second,
+		web:           http.FileServer(http.Dir(webRoot)),
+		cache:         newByteCache(capacity - startupCapacity),
+		startupCache:  startupCache,
+		fills:         newFlightGroup(),
+		logger:        log.New(output, "", 0),
 	}
 }
 
@@ -101,13 +115,16 @@ type mediaLog struct {
 	Result     string `json:"result"`
 	Status     int    `json:"status"`
 	Bytes      int64  `json:"bytes"`
+	// FillID is the request ID of the shared origin fill this response waited for.
+	FillID string `json:"fill_request_id,omitempty"`
 }
 
 type mediaResponse struct {
 	http.ResponseWriter
-	head   bool
-	status int
-	bytes  int64
+	head        bool
+	status      int
+	bytes       int64
+	writeFailed bool
 }
 
 func (w *mediaResponse) WriteHeader(status int) {
@@ -129,6 +146,9 @@ func (w *mediaResponse) Write(body []byte) (int, error) {
 	}
 	n, err := w.ResponseWriter.Write(body)
 	w.bytes += int64(n)
+	if err != nil {
+		w.writeFailed = true
+	}
 	return n, err
 }
 
@@ -140,6 +160,10 @@ func (e *edge) serveMedia(writer http.ResponseWriter, r *http.Request) {
 	}
 	defer func() {
 		entry.Status = w.status
+		// A response that was never finished because the client left is not an edge or origin error.
+		if r.Context().Err() != nil && (w.status == 0 || w.writeFailed) {
+			entry.Status = statusClientClosed
+		}
 		entry.Bytes = w.bytes
 		line, _ := json.Marshal(entry)
 		e.logger.Print(string(line))
@@ -176,18 +200,200 @@ func (e *edge) serveMedia(writer http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.Method == http.MethodGet && byteRange == "" {
-		entry.Result = "MISS"
-		w.Header().Set("Cache-Status", "edge; fwd=uri-miss")
-	} else {
+	if r.Method != http.MethodGet || byteRange != "" {
+		// HEAD and Range requests are relayed and never fill or join a fill.
 		w.Header().Set("Cache-Status", "edge; fwd=bypass")
+		e.fetch(w, r, entry, byteRange, cache)
+		return
 	}
-	e.fetch(w, r, entry, byteRange, cache)
+	e.serveMiss(w, r, &entry, cache)
 }
 
+// serveMiss joins (or starts) the single origin fill for a complete GET miss.
+func (e *edge) serveMiss(w *mediaResponse, r *http.Request, entry *mediaLog, cache *byteCache) {
+	fillID := entry.RequestID
+	f, leader := e.fills.join(entry.Path, func() fillResult {
+		return e.fill(entry.Path, fillID, entry.PlaybackID, cache)
+	})
+	entry.Result = "MISS"
+	if leader {
+		// The fill is bounded by originTimeout. The leader waits for it even if its
+		// client leaves, because it alone may have to close a handed-off response.
+		<-f.done
+	} else {
+		entry.Result = "COLLAPSED"
+		select {
+		case <-f.done:
+		case <-r.Context().Done():
+			return // logged as 499; the fill continues for the others
+		}
+	}
+	res := f.result
+	entry.FillID = res.fillID
+	if leader && res.handoff != nil {
+		defer res.handoff.Body.Close()
+	}
+	if r.Context().Err() != nil {
+		return // logged as 499
+	}
+
+	switch {
+	case res.cached:
+		entry.Result = "HIT"
+		w.Header().Set("Cache-Status", "edge; hit")
+		serveComplete(w, r, res.body)
+	case res.failure != 0:
+		w.Header().Set("Cache-Status", "edge; fwd=uri-miss")
+		http.Error(w, res.message, res.failure)
+	case res.fallback() && leader:
+		w.Header().Set("Cache-Status", "edge; fwd=uri-miss")
+		relay(w, r, res.handoff, res.handoffBody)
+	case res.fallback():
+		// The object cannot be shared from memory, so this client fetches it on its own.
+		entry.Result = "BYPASS"
+		w.Header().Set("Cache-Status", "edge; fwd=uri-miss; detail=uncacheable")
+		e.fetch(w, r, *entry, "", cache)
+	case res.status != http.StatusOK:
+		w.Header().Set("Cache-Status", "edge; fwd=uri-miss")
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Content-Length", strconv.Itoa(len(res.body)))
+		w.WriteHeader(res.status)
+		w.Write(res.body)
+	default:
+		// RFC 9211: the leader's request stored the object; others were collapsed into it.
+		status := "edge; fwd=uri-miss"
+		if !leader {
+			status += "; collapsed"
+		} else if res.stored {
+			status += "; stored"
+		}
+		w.Header().Set("Cache-Status", status)
+		serveComplete(w, r, res.body)
+	}
+}
+
+// fill fetches one complete object from the origin for every client waiting on it.
+// It is detached from all client requests and bounded by its own timeout.
+func (e *edge) fill(p, fillID, playback string, cache *byteCache) fillResult {
+	result := fillResult{fillID: fillID}
+	// Another fill may have stored the object after this request missed the cache.
+	if body, ok := cache.get(p); ok {
+		result.body, result.cached = body, true
+		return result
+	}
+	fail := func(status int, message string) fillResult {
+		result.failure, result.message = status, message
+		return result
+	}
+	// The timeout also covers a handed-off body, so its cancel runs when the leader closes it.
+	ctx, cancel := context.WithTimeout(context.Background(), e.originTimeout)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, e.origin.JoinPath(p).String(), nil)
+	if err != nil {
+		cancel()
+		return fail(http.StatusBadGateway, "invalid origin request")
+	}
+	request.Header.Set("Accept-Encoding", "identity")
+	request.Header.Set("X-Request-ID", fillID)
+	if playback != "" {
+		request.Header.Set("X-Playback-ID", playback)
+	}
+	response, err := e.client.Do(request)
+	if err != nil {
+		status := failureStatus(ctx, err)
+		cancel()
+		if status == http.StatusGatewayTimeout {
+			return fail(status, "origin request timed out")
+		}
+		return fail(status, "origin request failed")
+	}
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			response.Body.Close()
+			cancel()
+		}
+	}()
+	switch {
+	case response.StatusCode >= 300 && response.StatusCode < 400:
+		return fail(http.StatusBadGateway, "unexpected origin redirect")
+	case !identityEncoded(response):
+		return fail(http.StatusBadGateway, "unexpected origin content encoding")
+	case response.StatusCode == http.StatusOK && response.Header.Get("Content-Range") != "":
+		return fail(http.StatusBadGateway, "unexpected origin content range")
+	}
+
+	if response.StatusCode != http.StatusOK {
+		body, err := io.ReadAll(io.LimitReader(response.Body, sharedErrorLimit+1))
+		if err != nil || len(body) > sharedErrorLimit {
+			return fail(http.StatusBadGateway, "incomplete origin response")
+		}
+		result.status, result.body = response.StatusCode, body
+		return result
+	}
+
+	handoff := func(body io.Reader) fillResult {
+		handedOff = true
+		response.Body = closeFunc{response.Body, cancel}
+		result.handoff, result.handoffBody = response, body
+		return result
+	}
+	limit := int64(cache.capacity)
+	// A close-delimited HTTP/1 body has no framing to verify a clean EOF.
+	closeDelimited := response.ProtoMajor == 1 && response.ContentLength < 0 && len(response.TransferEncoding) == 0
+	if response.ContentLength > limit || closeDelimited {
+		return handoff(response.Body)
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if err != nil {
+		if failureStatus(ctx, err) == http.StatusGatewayTimeout {
+			return fail(http.StatusGatewayTimeout, "origin request timed out")
+		}
+		return fail(http.StatusBadGateway, "incomplete origin response")
+	}
+	if response.ContentLength >= 0 && int64(len(body)) != response.ContentLength {
+		return fail(http.StatusBadGateway, "incomplete origin response")
+	}
+	if int64(len(body)) > limit {
+		return handoff(io.MultiReader(bytes.NewReader(body), response.Body))
+	}
+	result.status, result.body = http.StatusOK, body
+	result.stored = cache.add(p, body)
+	return result
+}
+
+// closeFunc runs done after closing the body it wraps.
+type closeFunc struct {
+	io.ReadCloser
+	done func()
+}
+
+func (c closeFunc) Close() error {
+	err := c.ReadCloser.Close()
+	c.done()
+	return err
+}
+
+func failureStatus(ctx context.Context, err error) int {
+	var timeout interface{ Timeout() bool }
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, os.ErrDeadlineExceeded) ||
+		(errors.As(err, &timeout) && timeout.Timeout()) {
+		return http.StatusGatewayTimeout
+	}
+	return http.StatusBadGateway
+}
+
+func identityEncoded(response *http.Response) bool {
+	encoding := response.Header.Get("Content-Encoding")
+	return encoding == "" || strings.EqualFold(encoding, "identity")
+}
+
+// fetch relays one request to the origin for this client only. It is used for
+// bypass, HEAD and Range requests and for objects that cannot be shared.
 func (e *edge) fetch(w *mediaResponse, r *http.Request, entry mediaLog, byteRange string, cache *byteCache) {
 	target := e.origin.JoinPath(entry.Path)
-	request, err := http.NewRequestWithContext(r.Context(), r.Method, target.String(), nil)
+	ctx, cancel := context.WithTimeout(r.Context(), e.originTimeout)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, r.Method, target.String(), nil)
 	if err != nil {
 		http.Error(w, "invalid origin request", http.StatusBadGateway)
 		return
@@ -206,7 +412,11 @@ func (e *edge) fetch(w *mediaResponse, r *http.Request, entry mediaLog, byteRang
 
 	response, err := e.client.Do(request)
 	if err != nil {
-		http.Error(w, "origin request failed", http.StatusBadGateway)
+		if r.Context().Err() != nil {
+			return // the client left first; logged as 499
+		}
+		status := failureStatus(ctx, err)
+		http.Error(w, "origin request failed", status)
 		return
 	}
 	defer response.Body.Close()
@@ -214,7 +424,7 @@ func (e *edge) fetch(w *mediaResponse, r *http.Request, entry mediaLog, byteRang
 		http.Error(w, "unexpected origin redirect", http.StatusBadGateway)
 		return
 	}
-	if encoding := response.Header.Get("Content-Encoding"); encoding != "" && !strings.EqualFold(encoding, "identity") {
+	if !identityEncoded(response) {
 		http.Error(w, "unexpected origin content encoding", http.StatusBadGateway)
 		return
 	}
@@ -222,28 +432,7 @@ func (e *edge) fetch(w *mediaResponse, r *http.Request, entry mediaLog, byteRang
 		http.Error(w, "unexpected origin content range", http.StatusBadGateway)
 		return
 	}
-
-	limit := int64(cache.capacity)
-	// A close-delimited HTTP/1 body has no framing to verify a clean EOF.
-	closeDelimited := response.ProtoMajor == 1 && response.ContentLength < 0 && len(response.TransferEncoding) == 0
-	if entry.Result != "MISS" || response.StatusCode != http.StatusOK || response.ContentLength > limit || closeDelimited {
-		relay(w, r, response, response.Body)
-		return
-	}
-
-	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
-	if err != nil || (response.ContentLength >= 0 && int64(len(body)) != response.ContentLength) {
-		http.Error(w, "incomplete origin response", http.StatusBadGateway)
-		return
-	}
-	if int64(len(body)) > limit {
-		relay(w, r, response, io.MultiReader(bytes.NewReader(body), response.Body))
-		return
-	}
-	if cache.add(entry.Path, body) {
-		w.Header().Set("Cache-Status", "edge; fwd=uri-miss; stored")
-	}
-	serveComplete(w, r, body)
+	relay(w, r, response, response.Body)
 }
 
 func mediaType(p string) string {

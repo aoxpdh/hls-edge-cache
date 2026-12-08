@@ -35,7 +35,7 @@ func (e *edge) warmDemo(w http.ResponseWriter, r *http.Request) {
 		sink := &warmResponse{header: make(http.Header)}
 		e.serveMedia(sink, request)
 		cacheStatus := sink.header.Get("Cache-Status")
-		if sink.status != http.StatusOK || (cacheStatus != "edge; hit" && cacheStatus != "edge; fwd=uri-miss; stored") {
+		if sink.status != http.StatusOK || !warmed(cacheStatus) {
 			http.Error(w, "could not warm demo cache", http.StatusBadGateway)
 			return
 		}
@@ -52,3 +52,12 @@ type warmResponse struct {
 func (w *warmResponse) Header() http.Header         { return w.header }
 func (w *warmResponse) WriteHeader(code int)        { w.status = code }
 func (w *warmResponse) Write(p []byte) (int, error) { return len(p), nil }
+
+// warmed reports whether serveMedia left the object in the edge cache.
+func warmed(cacheStatus string) bool {
+	switch cacheStatus {
+	case "edge; hit", "edge; fwd=uri-miss; stored", "edge; fwd=uri-miss; collapsed":
+		return true
+	}
+	return false
+}
