@@ -87,6 +87,8 @@ func (e *edge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		e.serveMedia(w, r)
 	case r.URL.Path == "/demo/warm":
 		e.warmDemo(w, r)
+	case r.URL.Path == "/demo/burst":
+		e.burstDemo(w, r)
 	case r.URL.Path == "/healthz":
 		if !allowRead(w, r) {
 			return
@@ -218,7 +220,9 @@ func (e *edge) serveMedia(writer http.ResponseWriter, r *http.Request) {
 func (e *edge) serveMiss(w *mediaResponse, r *http.Request, entry *mediaLog, cache *byteCache) {
 	fillID := entry.RequestID
 	key := entry.Path
-	if e.noCollapse {
+	// The burst demo can turn collapsing off for its own simulated viewers only;
+	// the flag lives in the request context, which no client can set.
+	if e.noCollapse || r.Context().Value(noCollapseKey{}) != nil {
 		key += "#" + fillID // a key no other request shares
 	}
 	f, leader := e.fills.join(key, func() fillResult {

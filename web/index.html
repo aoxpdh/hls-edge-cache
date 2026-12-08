@@ -7,7 +7,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'">
   <title>HLS Edge Cache</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/styles.css?v=2">
+  <link rel="stylesheet" href="/styles.css?v=3">
 </head>
 <body>
   <main class="workspace">
@@ -59,6 +59,57 @@
       </section>
     </div>
 
+    <section class="panel" aria-labelledby="timeline-title">
+      <div class="panel-head">
+        <h2 id="timeline-title">What the edge did on the latest run</h2>
+        <p class="panel-note">Every request the player made, in order, with the edge's <code>Cache-Status</code>. Times start at the playlist request.</p>
+      </div>
+      <ol id="timeline" class="timeline">
+        <li class="timeline-empty">Play either route to see its requests.</li>
+      </ol>
+    </section>
+
+    <div class="panels">
+      <section class="panel" aria-labelledby="burst-title">
+        <div class="panel-head">
+          <h2 id="burst-title">Many viewers at once</h2>
+          <p class="panel-note">The edge drops segment 20 from memory, then simulated viewers request it at the same instant. With collapsed forwarding the edge asks the origin once and the others wait for that copy, as a CDN does.</p>
+        </div>
+        <div class="burst-controls">
+          <label for="burst-viewers">Viewers</label>
+          <select id="burst-viewers">
+            <option value="4">4</option>
+            <option value="8" selected>8</option>
+            <option value="12">12</option>
+          </select>
+          <button id="burst-on" type="button" class="burst-button burst-button--on">Run with collapsing</button>
+          <button id="burst-off" type="button" class="burst-button">Run without</button>
+        </div>
+        <table class="burst-table">
+          <thead><tr><th scope="col"></th><th scope="col">Origin requests</th><th scope="col">Median viewer</th><th scope="col">Slowest viewer</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">With collapsing</th><td id="burst-on-origin">—</td><td id="burst-on-median">—</td><td id="burst-on-slowest">—</td></tr>
+            <tr><th scope="row">Without</th><td id="burst-off-origin">—</td><td id="burst-off-median">—</td><td id="burst-off-slowest">—</td></tr>
+          </tbody>
+        </table>
+        <p id="burst-status" class="panel-note" role="status">One burst runs at a time, at most every 10 seconds.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="tcp-title">
+        <div class="panel-head">
+          <h2 id="tcp-title">Inside a miss</h2>
+          <p class="panel-note">Fetching a 572 kB segment over an 80 ms edge–origin path, measured in containers with tcpdump (median of 12–20 runs).</p>
+        </div>
+        <dl class="tcp-list">
+          <div><dt>New TCP connection</dt><dd>699 ms</dd></div>
+          <div><dt>Reused, still at the initial window</dt><dd>577 ms</dd></div>
+          <div><dt>Reused right after a large segment</dt><dd>165 ms</dd></div>
+          <div><dt>Same, after 1 s idle (slow start restarts)</dt><dd>425 ms</dd></div>
+        </dl>
+        <p class="panel-note">Slow start doubled the window each round trip (9, 20, 40, 80, 160 segments). On new connections the edge's receive window capped the fourth round at 68 segments, so a miss needs one more round trip than congestion control alone predicts. <a href="https://github.com/aoxpdh/hls-edge-cache/tree/feat/request-coalescing#what-a-miss-costs-in-tcp-terms">Method and figures</a></p>
+      </section>
+    </div>
+
     <footer class="footer">
       <details>
         <summary>Measurement details</summary>
@@ -71,6 +122,6 @@
   </main>
 
   <script src="/assets/hls.min.js"></script>
-  <script src="/app.js?v=4"></script>
+  <script src="/app.js?v=5"></script>
 </body>
 </html>

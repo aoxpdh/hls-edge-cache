@@ -34,6 +34,15 @@
     },
   };
 
+  const timelineEl = document.getElementById('timeline');
+  const TIMELINE_ROWS = 10;
+  const burst = {
+    viewers: document.getElementById('burst-viewers'),
+    on: document.getElementById('burst-on'),
+    off: document.getElementById('burst-off'),
+    status: document.getElementById('burst-status'),
+  };
+
   const Hls = window.Hls;
   const hasFrameCallback =
     typeof HTMLVideoElement !== 'undefined' &&
@@ -113,6 +122,99 @@
     comparisonEl.textContent = `${faster} reached the first frame ${formatMs(Math.abs(difference))} sooner at the median.`;
   }
 
+  // ---- Request timeline ---------------------------------------------------
+
+  function classify(cacheStatus) {
+    if (!cacheStatus) return ['badge--origin', 'no Cache-Status'];
+    if (cacheStatus === 'edge; hit') return ['badge--hit', 'HIT · edge memory'];
+    if (cacheStatus.includes('collapsed')) return ['badge--collapsed', 'COLLAPSED · shared fill'];
+    if (cacheStatus.includes('fwd=bypass')) return ['badge--origin', 'ORIGIN · forwarded'];
+    if (cacheStatus.includes('stored')) return ['badge--miss', 'MISS · fetched and stored'];
+    return ['badge--miss', 'MISS · fetched'];
+  }
+
+  function cell(text, className) {
+    const span = document.createElement('span');
+    span.textContent = text;
+    if (className) span.className = className;
+    return span;
+  }
+
+  function renderTimeline(attempt) {
+    if (!attempt || current !== attempt) return;
+    const rows = attempt.requests.filter(req => req.end !== null).sort((a, b) => a.begin - b.begin);
+    timelineEl.replaceChildren();
+    let frameShown = false;
+    for (const req of rows.slice(0, TIMELINE_ROWS)) {
+      if (!frameShown && attempt.firstFrameAt !== null && req.begin > attempt.firstFrameAt) {
+        timelineEl.append(frameRow(attempt));
+        frameShown = true;
+      }
+      const [badgeClass, label] = classify(req.cacheStatus);
+      const li = document.createElement('li');
+      li.append(
+        cell(req.name),
+        cell(label, `badge ${badgeClass}`),
+        cell(`${Math.max(0, req.end - attempt.startAt).toFixed(0)} ms`, 'num'),
+        cell(req.bytes ? `${(req.bytes / 1024).toFixed(req.bytes < 10240 ? 1 : 0)} kB` : '—', 'num'),
+      );
+      timelineEl.append(li);
+    }
+    if (!frameShown && attempt.firstFrameAt !== null) timelineEl.append(frameRow(attempt));
+    if (rows.length > TIMELINE_ROWS) {
+      timelineEl.append(Object.assign(document.createElement('li'), {
+        className: 'timeline-empty',
+        textContent: `…and ${rows.length - TIMELINE_ROWS} more segment requests during playback.`,
+      }));
+    }
+    if (rows.length === 0) {
+      timelineEl.append(Object.assign(document.createElement('li'), {
+        className: 'timeline-empty', textContent: 'Waiting for the first request…',
+      }));
+    }
+  }
+
+  function frameRow(attempt) {
+    return Object.assign(document.createElement('li'), {
+      className: 'timeline-frame',
+      textContent: `First frame on screen at ${attempt.firstFrameMs.toFixed(0)} ms`,
+    });
+  }
+
+  // ---- Many viewers at once -----------------------------------------------
+
+  function showBurst(result) {
+    const mode = result.collapse ? 'on' : 'off';
+    document.getElementById(`burst-${mode}-origin`).textContent = `${result.origin_requests} of ${result.viewers}`;
+    document.getElementById(`burst-${mode}-median`).textContent = formatMs(result.median_ms);
+    document.getElementById(`burst-${mode}-slowest`).textContent = formatMs(result.slowest_ms);
+  }
+
+  async function runBurst(collapse) {
+    const viewers = burst.viewers.value;
+    burst.on.disabled = burst.off.disabled = true;
+    burst.status.textContent = `${viewers} viewers are requesting segment 20…`;
+    try {
+      const response = await fetch(`/demo/burst?viewers=${viewers}&collapse=${collapse ? 'on' : 'off'}`, { method: 'POST' });
+      if (response.status === 429) {
+        const wait = response.headers.get('Retry-After') || '10';
+        burst.status.textContent = `Another burst just ran. Try again in ${wait} s.`;
+        return;
+      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const result = await response.json();
+      showBurst(result);
+      const failed = result.failed ? ` ${result.failed} failed.` : '';
+      burst.status.textContent = collapse
+        ? `The origin served ${result.origin_requests} request; ${result.collapsed} viewers waited for that copy.${failed}`
+        : `Each of the ${result.viewers} viewers made its own origin request.${failed}`;
+    } catch (err) {
+      burst.status.textContent = `The burst did not run (${err.message}).`;
+    } finally {
+      setTimeout(() => { burst.on.disabled = burst.off.disabled = false; }, 1000);
+    }
+  }
+
   // ---- Helpers ------------------------------------------------------------
 
   function createPlaybackId() {
@@ -181,13 +283,21 @@
         if (xhr.readyState === XMLHttpRequest.UNSENT) xhr.open('GET', url, true);
         xhr.setRequestHeader(PLAYBACK_ID_HEADER, attempt.playbackId);
         if (attempt.route === 'origin') xhr.setRequestHeader('X-Cache-Mode', 'bypass');
+        const entry = { name: url.split('?')[0].split('/').pop(), begin: performance.now(), end: null, cacheStatus: null, bytes: 0 };
+        attempt.requests.push(entry);
         xhr.addEventListener('readystatechange', function trackOriginResponse() {
           if (xhr.readyState < XMLHttpRequest.HEADERS_RECEIVED) return;
           xhr.removeEventListener('readystatechange', trackOriginResponse);
           const cacheStatus = xhr.getResponseHeader('Cache-Status');
+          entry.cacheStatus = cacheStatus;
           if (cacheStatus?.includes('fwd=') && attempt.firstFrameMs === null) {
             attempt.originResponses.push(performance.now());
           }
+        });
+        xhr.addEventListener('loadend', () => {
+          entry.end = performance.now();
+          entry.bytes = Number(xhr.getResponseHeader('Content-Length')) || 0;
+          renderTimeline(attempt);
         });
       },
     });
@@ -215,6 +325,8 @@
     if (!isCurrent(attempt) || attempt.firstFrameMs !== null || attempt.error !== null) return;
     clearTimeout(attempt.timeoutId);
     attempt.firstFrameMs = Math.max(0, Math.round((frameTime - attempt.startAt) * 10) / 10);
+    attempt.firstFrameAt = frameTime;
+    renderTimeline(attempt);
     const originRequests = attempt.originResponses.filter(time => time <= frameTime).length;
     const route = routes[attempt.route];
     route.samples.push({ firstFrameMs: attempt.firstFrameMs, originRequests });
@@ -289,6 +401,8 @@
       route: routeName,
       startAt: null,
       originResponses: [],
+      requests: [],
+      firstFrameAt: null,
       active: true,
       firstFrameMs: null,
       error: null,
@@ -380,6 +494,8 @@
   for (const [name, route] of Object.entries(routes)) {
     route.button.addEventListener('click', () => start(name));
   }
+  burst.on.addEventListener('click', () => runBurst(true));
+  burst.off.addEventListener('click', () => runBurst(false));
   renderResults();
   prepareMedia();
   showLocations();
