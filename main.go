@@ -15,6 +15,9 @@ const (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "simulate" {
+		os.Exit(runSimulation(os.Args[2:], os.Stdout))
+	}
 	origin, err := parseOrigin(envOr("ORIGIN_URL", "http://origin:8080"))
 	if err != nil {
 		log.Fatal(err)

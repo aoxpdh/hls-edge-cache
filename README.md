@@ -128,3 +128,25 @@ A cwnd-only slow-start model predicts the fill time from the window W0 the respo
 - **Loss turns a miss into a tail.** With 1% loss on the origin's outgoing traffic the median miss on a new connection rose from 699 to 1,278 ms and on a warm one from 165 to 635 ms, and the p95 of both reached about 2.9 s. After the losses the cwnd ended at 47–67 segments instead of ≈540 (CUBIC's multiplicative decrease), so the next miss on that connection starts from a smaller window too.
 
 These are single-path container measurements: the real edge–origin path in the demo crosses the internet and its loss and receive windows differ.
+
+### Which policy keeps startup fast: a trace-driven comparison
+
+`go run . simulate` replays a synthetic request trace through the edge's own `byteCache` and `startupSegment` routing, so the LRU variants make exactly the hits and evictions the server would make (`sim_test.go` checks this). The aging LFU is a simulation-only control.
+
+- **Workload.** 100 clips of 30 segments whose sizes are drawn from the two encoded clips (345–1,099 kB per segment). Sessions arrive as a Poisson process and pick a clip by Zipf popularity; the ranking is reshuffled halfway through. A quarter of sessions leave within three segments, 30% watch to the end. 4,000 sessions per seed, the first 20% excluded as warm-up, 30 seeds per cell.
+- **Policies.** `lru` (one pool), `startup-reserved` (the server's policy: segments 0–1 in a quarter of the capacity), `startup+init-reserved` (the playlist and `init.mp4` join that pool), and an aging LFU (counts halved every 2,000 requests).
+- **Delay model.** A startup miss costs what the TCP experiment measured at 80 ms RTT on a reused connection: 80 ms for the playlist or init file and 577 ms for `segment-000`, with init and segment 0 fetched in parallel.
+
+![Sessions with no startup miss and byte hit ratio per policy and cache size](docs/results/sim-policies.png)
+
+Paired against LRU on the same traces, 32 MiB, Zipf s = 1.0 (mean, 95% bootstrap interval over seeds):
+
+| Policy | Sessions with no startup miss | Byte hit ratio | Modelled startup delay |
+| --- | ---: | ---: | ---: |
+| startup-reserved | −1.9 pp [−2.0, −1.8] | +0.4 pp | −48 ms [−50, −46] |
+| startup+init-reserved | +10.0 pp [9.7, 10.4] | +0.4 pp | −67 ms [−69, −64] |
+| aging LFU | +20.0 pp [19.0, 20.9] | +10.6 pp | −132 ms [−137, −127] |
+
+- **The current reservation helps the first segment but hurts the small objects.** It cuts the modelled delay, yet fewer sessions get a fully cached start than with plain LRU, because the playlist and init file now compete for the smaller main pool and get evicted. Moving them into the reserved pool fixes this at every size and Zipf exponent tested ([summary](docs/results/sim-summary.md)).
+- **When the catalog is ~60 times the cache, frequency beats recency.** Long sequential viewing pushes popular startup objects out of an LRU; the aging LFU keeps them and roughly doubles the byte hit ratio at 16–32 MiB. The advantage shrinks as the cache grows (64 MiB) or popularity concentrates (s = 1.2).
+- **Limits.** These are simulations with a modelled delay. The next step replays one or two seeds against the real edge over HTTP to confirm object-level HIT/MISS agreement before any policy change ships.

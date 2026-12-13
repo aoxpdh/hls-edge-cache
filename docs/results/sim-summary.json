@@ -1,0 +1,1172 @@
+[
+ {
+  "zipf_s": 0.8,
+  "capacity_mib": 32,
+  "policy": "lru",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   9.902,
+   9.71,
+   10.101
+  ],
+  "sessions_startup_all_hit": [
+   10.161,
+   9.956,
+   10.374
+  ],
+  "byte_hit_ratio": [
+   5.401,
+   5.245,
+   5.566
+  ],
+  "origin_mb_per_session": [
+   9.101,
+   9.031,
+   9.169
+  ],
+  "model_startup_delay_mean_ms": [
+   590.053,
+   588.682,
+   591.406
+  ],
+  "model_startup_delay_over_500ms": [
+   89.804,
+   89.595,
+   90.01
+  ]
+ },
+ {
+  "zipf_s": 0.8,
+  "capacity_mib": 32,
+  "policy": "startup-reserved",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   12.533,
+   12.339,
+   12.734
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   2.631,
+   2.517,
+   2.752
+  ],
+  "sessions_startup_all_hit": [
+   9.037,
+   8.821,
+   9.26
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   -1.124,
+   -1.194,
+   -1.052
+  ],
+  "byte_hit_ratio": [
+   5.77,
+   5.625,
+   5.929
+  ],
+  "byte_hit_ratio_vs_lru": [
+   0.369,
+   0.327,
+   0.41
+  ],
+  "origin_mb_per_session": [
+   9.066,
+   8.995,
+   9.133
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.035,
+   -0.039,
+   -0.032
+  ],
+  "model_startup_delay_mean_ms": [
+   558.086,
+   556.62,
+   559.567
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -31.968,
+   -33.119,
+   -30.861
+  ],
+  "model_startup_delay_over_500ms": [
+   83.037,
+   82.781,
+   83.289
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -6.767,
+   -6.995,
+   -6.545
+  ]
+ },
+ {
+  "zipf_s": 0.8,
+  "capacity_mib": 32,
+  "policy": "startup+init-reserved",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   16.461,
+   16.218,
+   16.712
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   6.559,
+   6.343,
+   6.782
+  ],
+  "sessions_startup_all_hit": [
+   16.788,
+   16.541,
+   17.045
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   6.626,
+   6.403,
+   6.852
+  ],
+  "byte_hit_ratio": [
+   5.77,
+   5.625,
+   5.928
+  ],
+  "byte_hit_ratio_vs_lru": [
+   0.369,
+   0.327,
+   0.41
+  ],
+  "origin_mb_per_session": [
+   9.066,
+   8.995,
+   9.133
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.035,
+   -0.039,
+   -0.031
+  ],
+  "model_startup_delay_mean_ms": [
+   545.923,
+   544.258,
+   547.572
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -44.13,
+   -45.634,
+   -42.681
+  ],
+  "model_startup_delay_over_500ms": [
+   83.064,
+   82.81,
+   83.316
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -6.741,
+   -6.971,
+   -6.518
+  ]
+ },
+ {
+  "zipf_s": 0.8,
+  "capacity_mib": 32,
+  "policy": "aging-lfu",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   27.7,
+   26.974,
+   28.433
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   17.799,
+   17.055,
+   18.55
+  ],
+  "sessions_startup_all_hit": [
+   28.157,
+   27.43,
+   28.9
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   17.996,
+   17.243,
+   18.738
+  ],
+  "byte_hit_ratio": [
+   12.916,
+   12.615,
+   13.24
+  ],
+  "byte_hit_ratio_vs_lru": [
+   7.515,
+   7.214,
+   7.867
+  ],
+  "origin_mb_per_session": [
+   8.379,
+   8.305,
+   8.452
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.723,
+   -0.755,
+   -0.694
+  ],
+  "model_startup_delay_mean_ms": [
+   470.696,
+   465.653,
+   475.639
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -119.358,
+   -124.284,
+   -114.368
+  ],
+  "model_startup_delay_over_500ms": [
+   71.603,
+   70.821,
+   72.366
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -18.201,
+   -18.959,
+   -17.433
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 16,
+  "policy": "lru",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   8.858,
+   8.659,
+   9.077
+  ],
+  "sessions_startup_all_hit": [
+   9.091,
+   8.886,
+   9.315
+  ],
+  "byte_hit_ratio": [
+   4.849,
+   4.674,
+   5.02
+  ],
+  "origin_mb_per_session": [
+   9.149,
+   9.073,
+   9.222
+  ],
+  "model_startup_delay_mean_ms": [
+   596.966,
+   595.497,
+   598.33
+  ],
+  "model_startup_delay_over_500ms": [
+   90.852,
+   90.629,
+   91.06
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 16,
+  "policy": "startup-reserved",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   11.162,
+   10.975,
+   11.357
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   2.304,
+   2.195,
+   2.418
+  ],
+  "sessions_startup_all_hit": [
+   7.795,
+   7.636,
+   7.968
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   -1.296,
+   -1.378,
+   -1.217
+  ],
+  "byte_hit_ratio": [
+   5.067,
+   4.89,
+   5.238
+  ],
+  "byte_hit_ratio_vs_lru": [
+   0.218,
+   0.181,
+   0.255
+  ],
+  "origin_mb_per_session": [
+   9.128,
+   9.053,
+   9.2
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.021,
+   -0.025,
+   -0.017
+  ],
+  "model_startup_delay_mean_ms": [
+   570.318,
+   568.778,
+   571.817
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -26.648,
+   -27.894,
+   -25.474
+  ],
+  "model_startup_delay_over_500ms": [
+   85.194,
+   84.92,
+   85.463
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -5.658,
+   -5.908,
+   -5.423
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 16,
+  "policy": "startup+init-reserved",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   14.212,
+   13.955,
+   14.472
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   5.354,
+   5.118,
+   5.604
+  ],
+  "sessions_startup_all_hit": [
+   14.415,
+   14.154,
+   14.679
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   5.324,
+   5.083,
+   5.583
+  ],
+  "byte_hit_ratio": [
+   5.065,
+   4.889,
+   5.237
+  ],
+  "byte_hit_ratio_vs_lru": [
+   0.216,
+   0.179,
+   0.253
+  ],
+  "origin_mb_per_session": [
+   9.128,
+   9.053,
+   9.2
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.021,
+   -0.024,
+   -0.017
+  ],
+  "model_startup_delay_mean_ms": [
+   560.438,
+   558.67,
+   562.19
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -36.527,
+   -38.19,
+   -34.967
+  ],
+  "model_startup_delay_over_500ms": [
+   85.226,
+   84.953,
+   85.492
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -5.626,
+   -5.875,
+   -5.391
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 16,
+  "policy": "aging-lfu",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   29.949,
+   28.693,
+   31.231
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   21.091,
+   19.794,
+   22.371
+  ],
+  "sessions_startup_all_hit": [
+   30.292,
+   28.929,
+   31.675
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   21.201,
+   19.805,
+   22.578
+  ],
+  "byte_hit_ratio": [
+   11.488,
+   11.214,
+   11.751
+  ],
+  "byte_hit_ratio_vs_lru": [
+   6.639,
+   6.356,
+   6.916
+  ],
+  "origin_mb_per_session": [
+   8.511,
+   8.438,
+   8.583
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.638,
+   -0.664,
+   -0.611
+  ],
+  "model_startup_delay_mean_ms": [
+   456.598,
+   447.649,
+   465.465
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -140.367,
+   -149.235,
+   -131.153
+  ],
+  "model_startup_delay_over_500ms": [
+   69.471,
+   68.128,
+   70.831
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -21.381,
+   -22.757,
+   -19.977
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 32,
+  "policy": "lru",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   16.925,
+   16.671,
+   17.202
+  ],
+  "sessions_startup_all_hit": [
+   17.331,
+   17.069,
+   17.615
+  ],
+  "byte_hit_ratio": [
+   9.522,
+   9.283,
+   9.762
+  ],
+  "origin_mb_per_session": [
+   8.7,
+   8.627,
+   8.767
+  ],
+  "model_startup_delay_mean_ms": [
+   542.835,
+   540.953,
+   544.573
+  ],
+  "model_startup_delay_over_500ms": [
+   82.614,
+   82.327,
+   82.881
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 32,
+  "policy": "startup-reserved",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   20.889,
+   20.686,
+   21.108
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   3.964,
+   3.781,
+   4.151
+  ],
+  "sessions_startup_all_hit": [
+   15.452,
+   15.208,
+   15.716
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   -1.879,
+   -1.959,
+   -1.803
+  ],
+  "byte_hit_ratio": [
+   9.933,
+   9.703,
+   10.158
+  ],
+  "byte_hit_ratio_vs_lru": [
+   0.411,
+   0.356,
+   0.463
+  ],
+  "origin_mb_per_session": [
+   8.66,
+   8.588,
+   8.728
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.04,
+   -0.045,
+   -0.034
+  ],
+  "model_startup_delay_mean_ms": [
+   494.664,
+   492.959,
+   496.274
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -48.171,
+   -50.091,
+   -46.224
+  ],
+  "model_startup_delay_over_500ms": [
+   72.35,
+   72.033,
+   72.654
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -10.264,
+   -10.647,
+   -9.876
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 32,
+  "policy": "startup+init-reserved",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   26.952,
+   26.648,
+   27.272
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   10.027,
+   9.648,
+   10.407
+  ],
+  "sessions_startup_all_hit": [
+   27.379,
+   27.066,
+   27.702
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   10.048,
+   9.664,
+   10.431
+  ],
+  "byte_hit_ratio": [
+   9.931,
+   9.702,
+   10.157
+  ],
+  "byte_hit_ratio_vs_lru": [
+   0.409,
+   0.354,
+   0.461
+  ],
+  "origin_mb_per_session": [
+   8.661,
+   8.588,
+   8.728
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.039,
+   -0.044,
+   -0.034
+  ],
+  "model_startup_delay_mean_ms": [
+   475.945,
+   473.855,
+   477.953
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -66.89,
+   -69.428,
+   -64.353
+  ],
+  "model_startup_delay_over_500ms": [
+   72.397,
+   72.077,
+   72.702
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -10.217,
+   -10.606,
+   -9.827
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 32,
+  "policy": "aging-lfu",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   36.839,
+   36.013,
+   37.684
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   19.914,
+   19.039,
+   20.748
+  ],
+  "sessions_startup_all_hit": [
+   37.289,
+   36.348,
+   38.2
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   19.957,
+   18.995,
+   20.851
+  ],
+  "byte_hit_ratio": [
+   20.112,
+   19.745,
+   20.468
+  ],
+  "byte_hit_ratio_vs_lru": [
+   10.59,
+   10.292,
+   10.884
+  ],
+  "origin_mb_per_session": [
+   7.682,
+   7.612,
+   7.749
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -1.018,
+   -1.047,
+   -0.989
+  ],
+  "model_startup_delay_mean_ms": [
+   410.936,
+   405.239,
+   416.361
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -131.899,
+   -137.32,
+   -126.526
+  ],
+  "model_startup_delay_over_500ms": [
+   62.505,
+   61.647,
+   63.334
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -20.108,
+   -20.921,
+   -19.307
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 64,
+  "policy": "lru",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   28.994,
+   28.74,
+   29.271
+  ],
+  "sessions_startup_all_hit": [
+   29.561,
+   29.304,
+   29.841
+  ],
+  "byte_hit_ratio": [
+   17.75,
+   17.413,
+   18.054
+  ],
+  "origin_mb_per_session": [
+   7.908,
+   7.842,
+   7.971
+  ],
+  "model_startup_delay_mean_ms": [
+   462.577,
+   460.754,
+   464.259
+  ],
+  "model_startup_delay_over_500ms": [
+   70.401,
+   70.122,
+   70.656
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 64,
+  "policy": "startup-reserved",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   34.557,
+   34.347,
+   34.781
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   5.564,
+   5.381,
+   5.735
+  ],
+  "sessions_startup_all_hit": [
+   26.907,
+   26.622,
+   27.198
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   -2.654,
+   -2.768,
+   -2.547
+  ],
+  "byte_hit_ratio": [
+   17.992,
+   17.658,
+   18.298
+  ],
+  "byte_hit_ratio_vs_lru": [
+   0.242,
+   0.152,
+   0.326
+  ],
+  "origin_mb_per_session": [
+   7.885,
+   7.819,
+   7.949
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.023,
+   -0.031,
+   -0.015
+  ],
+  "model_startup_delay_mean_ms": [
+   395.172,
+   393.711,
+   396.608
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -67.406,
+   -69.076,
+   -65.651
+  ],
+  "model_startup_delay_over_500ms": [
+   55.984,
+   55.72,
+   56.242
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -14.417,
+   -14.753,
+   -14.069
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 64,
+  "policy": "startup+init-reserved",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   43.307,
+   43.036,
+   43.591
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   14.313,
+   13.968,
+   14.651
+  ],
+  "sessions_startup_all_hit": [
+   43.852,
+   43.592,
+   44.119
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   14.291,
+   13.94,
+   14.634
+  ],
+  "byte_hit_ratio": [
+   17.992,
+   17.657,
+   18.298
+  ],
+  "byte_hit_ratio_vs_lru": [
+   0.242,
+   0.153,
+   0.326
+  ],
+  "origin_mb_per_session": [
+   7.885,
+   7.818,
+   7.949
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.023,
+   -0.031,
+   -0.015
+  ],
+  "model_startup_delay_mean_ms": [
+   368.311,
+   366.579,
+   370.016
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -94.266,
+   -96.498,
+   -91.986
+  ],
+  "model_startup_delay_over_500ms": [
+   56.036,
+   55.772,
+   56.297
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -14.365,
+   -14.704,
+   -14.02
+  ]
+ },
+ {
+  "zipf_s": 1,
+  "capacity_mib": 64,
+  "policy": "aging-lfu",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   46.112,
+   45.402,
+   46.868
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   17.119,
+   16.364,
+   17.909
+  ],
+  "sessions_startup_all_hit": [
+   46.67,
+   45.936,
+   47.44
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   17.108,
+   16.343,
+   17.928
+  ],
+  "byte_hit_ratio": [
+   30.929,
+   30.462,
+   31.375
+  ],
+  "byte_hit_ratio_vs_lru": [
+   13.179,
+   12.804,
+   13.534
+  ],
+  "origin_mb_per_session": [
+   6.641,
+   6.582,
+   6.7
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -1.268,
+   -1.304,
+   -1.229
+  ],
+  "model_startup_delay_mean_ms": [
+   349.49,
+   344.452,
+   354.268
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -113.087,
+   -118.382,
+   -108.092
+  ],
+  "model_startup_delay_over_500ms": [
+   53.161,
+   52.397,
+   53.89
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -17.24,
+   -18.05,
+   -16.472
+  ]
+ },
+ {
+  "zipf_s": 1.2,
+  "capacity_mib": 32,
+  "policy": "lru",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   26.933,
+   26.642,
+   27.254
+  ],
+  "sessions_startup_all_hit": [
+   27.485,
+   27.182,
+   27.806
+  ],
+  "byte_hit_ratio": [
+   16.033,
+   15.719,
+   16.358
+  ],
+  "origin_mb_per_session": [
+   8.073,
+   8.004,
+   8.139
+  ],
+  "model_startup_delay_mean_ms": [
+   476.015,
+   473.903,
+   477.983
+  ],
+  "model_startup_delay_over_500ms": [
+   72.439,
+   72.117,
+   72.74
+  ]
+ },
+ {
+  "zipf_s": 1.2,
+  "capacity_mib": 32,
+  "policy": "startup-reserved",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   32.386,
+   32.198,
+   32.577
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   5.454,
+   5.208,
+   5.69
+  ],
+  "sessions_startup_all_hit": [
+   24.854,
+   24.582,
+   25.144
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   -2.631,
+   -2.75,
+   -2.525
+  ],
+  "byte_hit_ratio": [
+   16.305,
+   15.981,
+   16.633
+  ],
+  "byte_hit_ratio_vs_lru": [
+   0.271,
+   0.203,
+   0.346
+  ],
+  "origin_mb_per_session": [
+   8.047,
+   7.978,
+   8.113
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.026,
+   -0.033,
+   -0.019
+  ],
+  "model_startup_delay_mean_ms": [
+   410.397,
+   408.882,
+   411.973
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -65.618,
+   -67.971,
+   -63.175
+  ],
+  "model_startup_delay_over_500ms": [
+   58.424,
+   58.102,
+   58.75
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -14.015,
+   -14.488,
+   -13.524
+  ]
+ },
+ {
+  "zipf_s": 1.2,
+  "capacity_mib": 32,
+  "policy": "startup+init-reserved",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   40.77,
+   40.429,
+   41.11
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   13.837,
+   13.345,
+   14.319
+  ],
+  "sessions_startup_all_hit": [
+   41.263,
+   40.934,
+   41.586
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   13.777,
+   13.279,
+   14.26
+  ],
+  "byte_hit_ratio": [
+   16.305,
+   15.981,
+   16.632
+  ],
+  "byte_hit_ratio_vs_lru": [
+   0.272,
+   0.203,
+   0.346
+  ],
+  "origin_mb_per_session": [
+   8.047,
+   7.978,
+   8.113
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -0.026,
+   -0.033,
+   -0.02
+  ],
+  "model_startup_delay_mean_ms": [
+   384.515,
+   382.405,
+   386.602
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -91.5,
+   -94.626,
+   -88.268
+  ],
+  "model_startup_delay_over_500ms": [
+   58.471,
+   58.15,
+   58.789
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -13.968,
+   -14.443,
+   -13.478
+  ]
+ },
+ {
+  "zipf_s": 1.2,
+  "capacity_mib": 32,
+  "policy": "aging-lfu",
+  "seeds": 30,
+  "startup_object_hit_ratio": [
+   43.829,
+   42.79,
+   44.852
+  ],
+  "startup_object_hit_ratio_vs_lru": [
+   16.896,
+   15.762,
+   18.011
+  ],
+  "sessions_startup_all_hit": [
+   44.106,
+   43.108,
+   45.125
+  ],
+  "sessions_startup_all_hit_vs_lru": [
+   16.621,
+   15.523,
+   17.731
+  ],
+  "byte_hit_ratio": [
+   28.249,
+   27.734,
+   28.76
+  ],
+  "byte_hit_ratio_vs_lru": [
+   12.215,
+   11.767,
+   12.673
+  ],
+  "origin_mb_per_session": [
+   6.9,
+   6.819,
+   6.978
+  ],
+  "origin_mb_per_session_vs_lru": [
+   -1.174,
+   -1.214,
+   -1.132
+  ],
+  "model_startup_delay_mean_ms": [
+   364.886,
+   357.774,
+   372.137
+  ],
+  "model_startup_delay_mean_ms_vs_lru": [
+   -111.129,
+   -118.687,
+   -103.533
+  ],
+  "model_startup_delay_over_500ms": [
+   55.448,
+   54.311,
+   56.586
+  ],
+  "model_startup_delay_over_500ms_vs_lru": [
+   -16.991,
+   -18.175,
+   -15.802
+  ]
+ }
+]
