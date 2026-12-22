@@ -1,152 +1,78 @@
-# HLS Edge Cache
+# HLS Edge Cache · Individual final project
 
-This local demo serves a 60-second HLS clip through a Go edge backed by a static Nginx origin. The edge uses byte-based LRU eviction with a total capacity of 32 MiB. Its HTTP responses and the two servers' logs show whether each object came from the origin or the edge.
+Daehyeon Jo · Individual Computer Network project · December 22, 2026
 
-## Prepare the clip
+This project measures how a Go edge cache affects the first frame of a 720p HLS stream. The edge serves versioned media, reserves part of its 32 MiB cache for startup objects, and shares one origin fetch across concurrent misses. The [public playback demo](https://hls.dannyjo.world/) shows the existing deployment. This repository contains the tested opt-in playlist/init reservation, the two media fixtures, and the benchmark runners.
 
-Install FFmpeg with `libx264`, ffprobe, and Docker Compose v2. Save the [official CHARGE film](https://www.youtube.com/watch?v=UXqq0ZvbOnk) locally and run the command from the repository root.
+With 25 MiB of cache pressure and an 84 ms origin wait, the opt-in improved first-frame time in all 12 paired runs for each clip (median paired gains of 142.3 ms for CHARGE and 167.3 ms for Big Buck Bunny). A separate HTTP catalog replay found 13.6 and 7.8 percentage-point increases in fully cached starts over segment-only reservation for the 12- and 48-title catalogs. Plain LRU transferred the least origin data in both replays.
 
-```sh
-./scripts/prepare-media.sh /path/to/charge.webm ../자료/hls/charge/v1/720p 77
-```
+| Item | Where to find it |
+| --- | --- |
+| Go edge server, cache, and tests | Repository root |
+| Browser and HTTP benchmark tools | [benchmark/](benchmark/) |
+| Experiment summaries | [docs/results/final/](docs/results/final/) |
+| TCP, request collapse and simulation methods | [Engineering notes](docs/engineering.md) |
+| Test media and credits | [media/ATTRIBUTION.md](media/ATTRIBUTION.md) |
 
-The command extracts `01:17–02:17` of *CHARGE* and encodes a 720p/24 fps H.264 and AAC-LC VOD with two-second fMP4 segments. To use a separate media directory, mount the directory above `charge/` via `HLS_MEDIA_DIR`. Keep each version path tied to one set of bytes.
+## Play the bundled demo
 
-*CHARGE* © 2022 Blender Foundation. The clip is trimmed, re-encoded, and segmented from the original film. The player poster is a resized frame taken at 01:28. [Official film](https://www.youtube.com/watch?v=UXqq0ZvbOnk) · [Production credits](https://studio.blender.org/projects/charge/pages/credits/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-
-## Run and verify
-
-```sh
-docker compose up --build -d
-curl --fail http://127.0.0.1:8080/healthz
-```
-
-Open `http://127.0.0.1:8080/` in Chrome. Choose **Play from origin** or **Play from cache**. The origin button forwards playback requests to the origin through the edge. The cache button first warms the demo clip at the edge. The cards show the median and observed range of first-frame times, plus the forwarded response count from the latest successful attempt. Both routes start timing after MediaSource is attached, immediately before the playlist request. The cache route warms the clip before timing. Browsers without the video frame callback display an approximation. Open **Measurement details** for the playback ID. Browser automation can read `window.playbackResult` for the current `playbackId`, `firstFrameMs`, and `error`.
-
-To run the demo against an actual remote origin, host the prepared `hls/` directory on that server using `origin.conf`. Set `ORIGIN_URL` to the origin's base URL reachable from the edge container, then bring up only the edge.
+From the repository root, run with Go 1.23+ and Python 3:
 
 ```sh
-ORIGIN_URL=http://origin.example.net:8080 docker compose up --build -d --no-deps edge
+python3 scripts/local-demo.py --policy startup+init-reserved
 ```
 
-The cards describe where the origin and cache are hosted. To set deployment-specific location labels, mount a JSON file with the same `origin` and `cache` fields as `web/locations.json` at `/app/web/locations.json` inside the edge container.
+Open `http://127.0.0.1:18242/` in Chrome and compare **Play from origin** with **Play from cache**. The dashboard marks when the first frame appears and shows the HTTP cache status for individual requests. The cache path warms the clip before the timer begins. The local player uses the bundled CHARGE media and hls.js. Ctrl+C stops the demo servers.
 
-To inspect a raw cold-to-warm cache transition, restart the edge and request the same segment twice.
+The Docker Compose entry point is also available. Set `HLS_MEDIA_DIR` to serve another directory of versioned HLS fixtures.
 
 ```sh
-docker compose restart edge
-url=http://127.0.0.1:8080/hls/charge/v1/720p/segment-000.m4s
-curl -fsS -D - -o /tmp/hls-first.m4s "$url"
-curl -fsS -D - -o /tmp/hls-second.m4s "$url"
-cmp /tmp/hls-first.m4s /tmp/hls-second.m4s
+docker compose up --build
 ```
 
-A cold cache fills the object with `Cache-Status: edge; fwd=uri-miss; stored`. The warm response has `Cache-Status: edge; hit`. Match the request IDs from the responses against both logs.
+## Reproduce the browser benchmark
+
+Install **Go 1.23+**, **Node.js 20+ with npm**, and **Google Chrome** in its standard location. Clone the repository and run:
 
 ```sh
-docker compose logs --no-log-prefix --no-color edge
-docker compose logs --no-log-prefix --no-color origin
+npm ci
+npm run reproduce
 ```
 
-The first request ID should appear once at the edge as `MISS` and once at the origin for that path. The second should appear once at the edge as `HIT`. Check both response sizes and search the origin log for the warm request ID to verify that the origin received zero requests for it.
+`npm ci` installs the Playwright version pinned by the lockfile. The harness uses installed Google Chrome for H.264 playback. The media clips and hls.js are included. After dependency installation, the test runs over loopback with no external media downloads and requires no Docker. A full run uses 12 matched pairs for each of eight scenarios (192 plays). The duration depends on the host.
+
+`npm run reproduce -- 2` runs a short check with all eight scenarios. To run only the Go tests, use `npm test`. Values from a new run can vary with Chrome version, machine load and scheduling; the cache assertions check the expected behavior on every play.
+
+The command first runs the Go tests, then builds the edge and saves `runs.jsonl`, `pairs.csv` and `summary.json` in a unique `results/browser-…/` directory. Its header records Chrome and tool versions, and every play records timing, response headers, and origin paths. Failed trials are recorded before the run stops. Use `node benchmark/summarize.cjs path/to/runs.jsonl` to recompute the CSV and summary from a run.
+
+[Browser matrix results](docs/results/final/browser-matrix-summary.json)
+
+## Reproduce the HTTP catalog replay
+
+From the repository root, run:
 
 ```sh
-go test ./...
-docker compose down
+mkdir -p results
+go test -timeout 10m -run '^TestCatalogReplay$' -count=1 -v -args -catalog-replay-out results/catalog-replay.json
+python3 benchmark/catalog_summary.py results/catalog-replay.json
 ```
 
-## Compare cache policies
+This replay uses only Go and Python 3. It runs five matched traces for each of two catalog sizes and three cache policies, with a 32 MiB cache in every case. Each trace generates 144 viewer sessions with Zipf popularity (exponent 1.0), a reshuffle at the midpoint and a mix of early exits and longer views. The first 28 sessions warm the cache. The remaining 116 per seed contribute to the measurements. The harness sends actual loopback HTTP requests in the generated order and serves synthetic bodies at sizes measured from HLS clips.
 
-The default `startup-reserved` policy reserves 8 MiB for the first two media segments of each versioned rendition. The remaining 24 MiB holds playlists, initialization files, and later media segments. Each pool evicts its own least recently used objects.
+A start is fully cached when the playlist, initialization file and first segment all hit. Origin MB per view counts payload bytes measured independently at the origin and divides by measured sessions; MB is decimal. The opt-in improved fully cached starts in all five paired seeds for each catalog. The gain ranged from 8.6 to 17.2 percentage points for 12 titles and from 5.2 to 12.9 for 48 titles. Mean origin payload stayed within 0.002 MB per view of the segment-only policy in both cases. Against plain LRU the opt-in gave more fully cached starts and used more origin data per view.
 
-Select `lru` to use a single 32 MiB cache for the same workload. Changing the setting recreates the edge with an empty cache.
+For a quick check, add `-catalog-replay-seeds 1 -catalog-replay-sessions 32` after the output flag. The generated `catalog-paired.csv` keeps each paired case and `catalog-summary.json` gives policy means and the spread of the opt-in's changes across seeds.
 
-```sh
-CACHE_POLICY=lru docker compose up -d edge
-CACHE_POLICY=startup-reserved docker compose up -d edge
-```
+[Catalog replay results](docs/results/final/catalog-summary.json)
 
-## Collapsed forwarding
+## What is being compared
 
-When several viewers miss the same object at once, the edge sends one request to the origin and every other request waits for that fill (collapsed forwarding, as CDNs do). Waiting responses carry `Cache-Status: edge; fwd=uri-miss; collapsed` ([RFC 9211](https://www.rfc-editor.org/rfc/rfc9211)), and their log lines name the fill in `fill_request_id`.
+- `startup-reserved` reserves an 8 MiB pool for the first two segments, within a 32 MiB cache. `startup+init-reserved` uses the same pool and also reserves the manifest and init object. Both are enabled through `CACHE_POLICY`.
+- The matrix crosses two versioned 720p VOD clips (CHARGE and Big Buck Bunny), 0 or 84 ms of application-level origin response delay, and 0 or 25 MiB of cache pressure.
+- Each trial starts a new Go edge and a new browser context, disables the Chrome HTTP cache and primes the manifest, init and segments 0–1. The pressure run then requests 25 distinct 1 MiB filler objects. Priming is outside the playback timer. Policies alternate within the matched trials.
+- First-frame time runs from `hls.loadSource` to Chrome's video-frame presentation timestamp. HTTP response headers and origin logs independently check the manifest, init and first segment. A positive paired difference (`existing minus opt-in`) means the opt-in is faster.
+- The separate Go test uses a scaled deterministic request trace and checks the HTTP status, body, cache decision and origin counts. It does not estimate browser timing.
 
-- The fill is detached from every client and has its own 30-second timeout. A viewer that leaves does not cancel it for the others, and the body is still stored.
-- The body is stored before the fill is released, so a later miss finds it in the cache.
-- Origin failures are shared: every waiter gets the same 502 (or 504 after the timeout), and the next miss tries again.
-- A client that disconnects is logged as `499`, not as an origin error.
-- Range, HEAD and `X-Cache-Mode: bypass` requests never join a fill. An over-capacity 200 streams to the request that started the fill, and the others fetch it on their own.
-- `COALESCE=off` gives every miss its own origin request, for comparison.
+## Scope
 
-## Experiments
-
-Each experiment runs in its own Compose project and port, so the demo stack is not touched. The origin container adds a `netem` delay (and optional loss) to its outgoing traffic only, so requests and ACKs from the edge are not delayed and the edge–origin RTT equals the delay.
-
-```sh
-python3 experiments/collapse/run.py --out results/collapse-loss0 --viewers 1 10 50 --reps 10
-python3 experiments/collapse/analyze.py results/collapse-loss0 --figure collapse.png
-python3 experiments/tcp/run.py --out results/tcp-loss0 --reps 20
-python3 experiments/tcp/analyze.py results/tcp-loss0
-```
-
-### Collapsed forwarding with N viewers starting together
-
-For each repetition the edge restarts with an empty cache, and N viewers request the playlist, init segment and the first two media segments on their own keep-alive connections at the same instant. RTT 80 ms, 10 repetitions per cell, all 120 bursts succeeded. Times run from each viewer's first request to the end of `segment-000`. [Summary](docs/results/collapse-loss0.json) · [1% loss](docs/results/collapse-loss1.json)
-
-| Origin loss | Viewers | Origin requests, off → on | Origin bytes | Median | p95 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0% | 1 | 4 → 4 | 1.57 → 1.57 MB | 832 → 837 ms | 895 → 842 ms |
-| 0% | 10 | 36.5 → 4 | 12.9 → 1.57 MB | 921 → 863 ms | 1,053 → 880 ms |
-| 0% | 50 | 160 → 4 | 46.4 → 1.57 MB | 1,561 → 977 ms | 3,378 → 990 ms |
-| 1% | 50 | 157 → 4 | 44.4 → 1.57 MB | 1,796 → 1,449 ms | 4,518 → 5,376 ms |
-
-![Origin requests and p95 time to the first segment with and without collapsed forwarding](docs/results/collapse.png)
-
-Without collapsing, origin load grows with the audience (some late viewers hit objects that an earlier viewer had already stored, hence fewer than 4N requests). With it, a burst costs the same four requests at any size. At 0% loss and 50 viewers, the slowest viewer in a burst finished 2.5–3.0 s sooner (95% bootstrap interval over repetitions).
-
-With 1% loss the medians still improve, but the p95 does not. All waiters share one TCP transfer, so when that transfer waits for a retransmission timeout, every viewer waits with it (fate sharing). Ten repetitions are too few to estimate this tail; it is the next measurement to repeat.
-
-### What a miss costs in TCP terms
-
-A miss for `segment-000` (572,116 B, 396 segments of 1,448 B) makes the edge fetch it over its single connection to the origin. The experiment recreates the edge each time and prepares that connection in one of five states, then measures the edge's origin fill time (`fill_ms`), the sender's state with `ss -tin`, and the first repetitions with `tcpdump` at the origin. RTT 80 ms, CUBIC, Linux default buffers. [Summaries](docs/results/)
-
-A cwnd-only slow-start model predicts the fill time from the window W0 the response starts with: it needs the smallest k with W0·(2^k − 1) ≥ 396 round trips, plus one for a new connection's handshake.
-
-| Connection state before the miss | W0 (segments) | Model | Measured median [range] | n |
-| --- | ---: | ---: | ---: | ---: |
-| New connection (handshake + slow start) | 10 | 560 ms | 699 [574, 744] ms | 20 |
-| Reused, carried only the 1 kB playlist | 10 | 480 ms | 577 [489, 589] ms | 20 |
-| Reused, just carried an 855 kB segment | ≈542 | 80 ms | 165 [82, 290] ms | 20 |
-| Same, then 1 s idle, `tcp_slow_start_after_idle=1` (default) | restart | 480 ms | 425 [415, 515] ms | 20 |
-| Same, then 1 s idle, `tcp_slow_start_after_idle=0` | ≈548 | 80 ms | 168 [89, 180] ms | 12 |
-
-![Segments per round trip from tcpdump, and measured fill time against the slow-start model](docs/results/tcp.png)
-
-- **Slow start is visible round by round.** After an idle restart the origin sent 9, 20, 40, 80, 160 and 219 segments in successive round trips, the IW10 doubling, and the last byte arrived after six round trips (506 ms).
-- **Flow control caps the same rounds.** On a new or barely used connection the fourth round stopped at 68 segments (≈98 kB) instead of 80, because the edge's receive window had not grown yet. The response then needs one more round trip than the cwnd model. Linux on the origin reported the connection as receive-window-limited for 37–42% of its sending time (`rwnd_limited` in `ss`). The usable window is min(cwnd, rwnd), not cwnd alone.
-- **A warm connection removes most of the cost.** After an 855 kB transfer the cwnd was ≈540 segments, more than the whole object, and the miss took two round trips (165 ms) instead of seven. The remaining round trip again comes from the receive window.
-- **Idle time throws the warm window away.** With the Linux default, 1 s of idle shrank the window back toward the initial window and the miss took 425 ms; with the restart disabled it stayed at 168 ms. For an edge that fetches segments every few seconds per stream, keeping origin connections warm is worth about 250 ms per miss on this path.
-- **Loss turns a miss into a tail.** With 1% loss on the origin's outgoing traffic the median miss on a new connection rose from 699 to 1,278 ms and on a warm one from 165 to 635 ms, and the p95 of both reached about 2.9 s. After the losses the cwnd ended at 47–67 segments instead of ≈540 (CUBIC's multiplicative decrease), so the next miss on that connection starts from a smaller window too.
-
-These are single-path container measurements: the real edge–origin path in the demo crosses the internet and its loss and receive windows differ.
-
-### Which policy keeps startup fast: a trace-driven comparison
-
-`go run . simulate` replays a synthetic request trace through the edge's own `byteCache` and `startupSegment` routing, so the LRU variants make exactly the hits and evictions the server would make (`sim_test.go` checks this). The aging LFU is a simulation-only control.
-
-- **Workload.** 100 clips of 30 segments whose sizes are drawn from the two encoded clips (345–1,099 kB per segment). Sessions arrive as a Poisson process and pick a clip by Zipf popularity; the ranking is reshuffled halfway through. A quarter of sessions leave within three segments, 30% watch to the end. 4,000 sessions per seed, the first 20% excluded as warm-up, 30 seeds per cell.
-- **Policies.** `lru` (one pool), `startup-reserved` (the server's policy: segments 0–1 in a quarter of the capacity), `startup+init-reserved` (the playlist and `init.mp4` join that pool), and an aging LFU (counts halved every 2,000 requests).
-- **Delay model.** A startup miss costs what the TCP experiment measured at 80 ms RTT on a reused connection: 80 ms for the playlist or init file and 577 ms for `segment-000`, with init and segment 0 fetched in parallel.
-
-![Sessions with no startup miss and byte hit ratio per policy and cache size](docs/results/sim-policies.png)
-
-Paired against LRU on the same traces, 32 MiB, Zipf s = 1.0 (mean, 95% bootstrap interval over seeds):
-
-| Policy | Sessions with no startup miss | Byte hit ratio | Modelled startup delay |
-| --- | ---: | ---: | ---: |
-| startup-reserved | −1.9 pp [−2.0, −1.8] | +0.4 pp | −48 ms [−50, −46] |
-| startup+init-reserved | +10.0 pp [9.7, 10.4] | +0.4 pp | −67 ms [−69, −64] |
-| aging LFU | +20.0 pp [19.0, 20.9] | +10.6 pp | −132 ms [−137, −127] |
-
-- **The current reservation helps the first segment but hurts the small objects.** It cuts the modelled delay, yet fewer sessions get a fully cached start than with plain LRU, because the playlist and init file now compete for the smaller main pool and get evicted. Moving them into the reserved pool fixes this at every size and Zipf exponent tested ([summary](docs/results/sim-summary.md)).
-- **When the catalog is ~60 times the cache, frequency beats recency.** Long sequential viewing pushes popular startup objects out of an LRU; the aging LFU keeps them and roughly doubles the byte hit ratio at 16–32 MiB. The advantage shrinks as the cache grows (64 MiB) or popularity concentrates (s = 1.2).
-- **Limits.** These are simulations with a modelled delay. The next step replays one or two seeds against the real edge over HTTP to confirm object-level HIT/MISS agreement before any policy change ships.
+The Chrome benchmark covers two pre-encoded VOD clips, fixed priming and one local browser. Its 84 ms setting is an application response wait. The catalog replay tests generated viewing patterns and measures cache hits and origin traffic over loopback. The results apply to these workloads. Live playlist freshness and wide-area jitter remain open.

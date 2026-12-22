@@ -68,13 +68,7 @@ func newEdgePolicy(capacity, startupCapacity int, protectInit bool) *edgePolicy 
 }
 
 func (p *edgePolicy) cacheFor(path string) *byteCache {
-	if p.startup == nil {
-		return p.main
-	}
-	if startupSegment.MatchString(path) {
-		return p.startup
-	}
-	if p.protectInit && (strings.HasSuffix(path, "/init.mp4") || strings.HasSuffix(path, ".m3u8")) {
+	if p.startup != nil && startupObject(path, p.protectInit) {
 		return p.startup
 	}
 	return p.main

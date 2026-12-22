@@ -1,0 +1,114 @@
+[
+  {
+    "catalog_size": 12,
+    "seeds": 5,
+    "measured_sessions_per_policy": 580,
+    "http_requests_all_policies": 24651,
+    "mean_by_policy": {
+      "lru": {
+        "fully_cached_startup_pct": 57.4138,
+        "origin_mb_per_view": 5.882,
+        "startup_origin_fetches_per_view": 1.2759,
+        "metadata_fetches_per_view": 0.8517,
+        "later_segment_hit_pct": 28.591
+      },
+      "startup-reserved": {
+        "fully_cached_startup_pct": 52.069,
+        "origin_mb_per_view": 6.0388,
+        "startup_origin_fetches_per_view": 1.2397,
+        "metadata_fetches_per_view": 0.9,
+        "later_segment_hit_pct": 24.8738
+      },
+      "startup+init-reserved": {
+        "fully_cached_startup_pct": 65.6897,
+        "origin_mb_per_view": 6.0386,
+        "startup_origin_fetches_per_view": 1.0259,
+        "metadata_fetches_per_view": 0.6862,
+        "later_segment_hit_pct": 24.8738
+      }
+    },
+    "opt_in_minus_segment_reservation": {
+      "fully_cached_startup_pct": {
+        "mean": 13.6207,
+        "min": 8.6207,
+        "max": 17.2414
+      },
+      "origin_mb_per_view": {
+        "mean": -0.0003,
+        "min": -0.0004,
+        "max": -0.0001
+      },
+      "startup_origin_fetches_per_view": {
+        "mean": -0.2138,
+        "min": -0.2931,
+        "max": -0.1034
+      },
+      "metadata_fetches_per_view": {
+        "mean": -0.2138,
+        "min": -0.2931,
+        "max": -0.1034
+      },
+      "later_segment_hit_pct": {
+        "mean": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    }
+  },
+  {
+    "catalog_size": 48,
+    "seeds": 5,
+    "measured_sessions_per_policy": 580,
+    "http_requests_all_policies": 26640,
+    "mean_by_policy": {
+      "lru": {
+        "fully_cached_startup_pct": 32.2414,
+        "origin_mb_per_view": 7.7911,
+        "startup_origin_fetches_per_view": 2.0328,
+        "metadata_fetches_per_view": 1.3552,
+        "later_segment_hit_pct": 17.0227
+      },
+      "startup-reserved": {
+        "fully_cached_startup_pct": 28.6207,
+        "origin_mb_per_view": 7.9327,
+        "startup_origin_fetches_per_view": 2.031,
+        "metadata_fetches_per_view": 1.3966,
+        "later_segment_hit_pct": 14.7353
+      },
+      "startup+init-reserved": {
+        "fully_cached_startup_pct": 36.3793,
+        "origin_mb_per_view": 7.9345,
+        "startup_origin_fetches_per_view": 1.9086,
+        "metadata_fetches_per_view": 1.2724,
+        "later_segment_hit_pct": 14.7353
+      }
+    },
+    "opt_in_minus_segment_reservation": {
+      "fully_cached_startup_pct": {
+        "mean": 7.7586,
+        "min": 5.1724,
+        "max": 12.931
+      },
+      "origin_mb_per_view": {
+        "mean": 0.0018,
+        "min": -0.0001,
+        "max": 0.0093
+      },
+      "startup_origin_fetches_per_view": {
+        "mean": -0.1224,
+        "min": -0.25,
+        "max": -0.0862
+      },
+      "metadata_fetches_per_view": {
+        "mean": -0.1241,
+        "min": -0.2586,
+        "max": -0.0862
+      },
+      "later_segment_hit_pct": {
+        "mean": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    }
+  }
+]

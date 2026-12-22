@@ -1,0 +1,16 @@
+{
+  "name": "hls-edge-cache-reproduction",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Individual HLS Edge Cache startup benchmark",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "go test -count=1 ./...",
+    "reproduce": "npm test && node benchmark/run.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.61.0"
+  }
+}

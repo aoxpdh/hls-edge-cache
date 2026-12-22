@@ -35,13 +35,14 @@ const (
 )
 
 type edge struct {
-	origin        *url.URL
-	client        *http.Client
-	originTimeout time.Duration
-	web           http.Handler
-	cache         *byteCache
-	startupCache  *byteCache
-	fills         *flightGroup
+	origin             *url.URL
+	client             *http.Client
+	originTimeout      time.Duration
+	web                http.Handler
+	cache              *byteCache
+	startupCache       *byteCache
+	protectStartupInit bool
+	fills              *flightGroup
 	// noCollapse gives every miss its own origin fill (COALESCE=off), for comparison.
 	noCollapse bool
 	logger     *log.Logger
@@ -69,8 +70,13 @@ func newEdge(origin *url.URL, transport http.RoundTripper, webRoot string, capac
 	}
 }
 
+func startupObject(p string, protectInit bool) bool {
+	return startupSegment.MatchString(p) ||
+		protectInit && (strings.HasSuffix(p, "/init.mp4") || strings.HasSuffix(p, ".m3u8"))
+}
+
 func (e *edge) cacheFor(p string) *byteCache {
-	if e.startupCache != nil && startupSegment.MatchString(p) {
+	if e.startupCache != nil && startupObject(p, e.protectStartupInit) {
 		return e.startupCache
 	}
 	return e.cache

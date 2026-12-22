@@ -1,4 +1,5 @@
 
 # Raw experiment output (summaries and figures are copied to docs/results)
 /results/
+/node_modules/
 __pycache__/
