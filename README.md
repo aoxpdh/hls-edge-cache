@@ -1,67 +1,78 @@
-# HLS Edge Cache
+# HLS Edge Cache · Individual final project
 
-This local demo serves a 60-second HLS clip through a Go edge backed by a static Nginx origin. The edge uses byte-based LRU eviction with a total capacity of 32 MiB. Its HTTP responses and the two servers' logs show whether each object came from the origin or the edge.
+Daehyeon Jo · Individual Computer Network project · December 22, 2026
 
-## Prepare the clip
+This project measures how a Go edge cache affects the first frame of a 720p HLS stream. The edge serves versioned media, reserves part of its 32 MiB cache for startup objects, and shares one origin fetch across concurrent misses. The [public playback demo](https://hls.dannyjo.world/) shows the existing deployment. This repository contains the tested opt-in playlist/init reservation, the two media fixtures, and the benchmark runners.
 
-Install FFmpeg with `libx264`, ffprobe, and Docker Compose v2. Save the [official CHARGE film](https://www.youtube.com/watch?v=UXqq0ZvbOnk) locally and run the command from the repository root.
+With 25 MiB of cache pressure and an 84 ms origin wait, the opt-in improved first-frame time in all 12 paired runs for each clip (median paired gains of 142.3 ms for CHARGE and 167.3 ms for Big Buck Bunny). A separate HTTP catalog replay found 13.6 and 7.8 percentage-point increases in fully cached starts over segment-only reservation for the 12- and 48-title catalogs. Plain LRU transferred the least origin data in both replays.
 
-```sh
-./scripts/prepare-media.sh /path/to/charge.webm ../자료/hls/charge/v1/720p 77
-```
+| Item | Where to find it |
+| --- | --- |
+| Go edge server, cache, and tests | Repository root |
+| Browser and HTTP benchmark tools | [benchmark/](benchmark/) |
+| Experiment summaries | [docs/results/final/](docs/results/final/) |
+| TCP, request collapse and simulation methods | [Engineering notes](docs/engineering.md) |
+| Test media and credits | [media/ATTRIBUTION.md](media/ATTRIBUTION.md) |
 
-The command extracts `01:17–02:17` of *CHARGE* and encodes a 720p/24 fps H.264 and AAC-LC VOD with two-second fMP4 segments. To use a separate media directory, mount the directory above `charge/` via `HLS_MEDIA_DIR`. Keep each version path tied to one set of bytes.
+## Play the bundled demo
 
-*CHARGE* © 2022 Blender Foundation. The clip is trimmed, re-encoded, and segmented from the original film. The player poster is a resized frame taken at 01:28. [Official film](https://www.youtube.com/watch?v=UXqq0ZvbOnk) · [Production credits](https://studio.blender.org/projects/charge/pages/credits/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-
-## Run and verify
-
-```sh
-docker compose up --build -d
-curl --fail http://127.0.0.1:8080/healthz
-```
-
-Open `http://127.0.0.1:8080/` in Chrome. Choose **원본에서 재생** (play from origin) or **캐시에서 재생** (play from cache). The origin button forwards playback requests to the origin through the edge. The cache button first warms the demo clip at the edge. The cards show the median and observed range of first-frame times, plus the forwarded response count from the latest successful attempt. Both routes start timing after MediaSource is attached, immediately before the playlist request. The cache route warms the clip before timing. Browsers without the video frame callback display an approximation. Open **측정 정보** for the playback ID. Browser automation can read `window.playbackResult` for the current `playbackId`, `firstFrameMs`, and `error`.
-
-To run the demo against an actual remote origin, host the prepared `hls/` directory on that server using `origin.conf`. Set `ORIGIN_URL` to the origin's base URL reachable from the edge container, then bring up only the edge.
+From the repository root, run with Go 1.23+ and Python 3:
 
 ```sh
-ORIGIN_URL=http://origin.example.net:8080 docker compose up --build -d --no-deps edge
+python3 scripts/local-demo.py --policy startup+init-reserved
 ```
 
-The cards describe where the origin and cache are hosted. To set deployment-specific location labels, mount a JSON file with the same `origin` and `cache` fields as `web/locations.json` at `/app/web/locations.json` inside the edge container.
+Open `http://127.0.0.1:18242/` in Chrome and compare **Play from origin** with **Play from cache**. The dashboard marks when the first frame appears and shows the HTTP cache status for individual requests. The cache path warms the clip before the timer begins. The local player uses the bundled CHARGE media and hls.js. Ctrl+C stops the demo servers.
 
-To inspect a raw cold-to-warm cache transition, restart the edge and request the same segment twice.
+The Docker Compose entry point is also available. Set `HLS_MEDIA_DIR` to serve another directory of versioned HLS fixtures.
 
 ```sh
-docker compose restart edge
-url=http://127.0.0.1:8080/hls/charge/v1/720p/segment-000.m4s
-curl -fsS -D - -o /tmp/hls-first.m4s "$url"
-curl -fsS -D - -o /tmp/hls-second.m4s "$url"
-cmp /tmp/hls-first.m4s /tmp/hls-second.m4s
+docker compose up --build
 ```
 
-A cold cache fills the object with `Cache-Status: edge; fwd=uri-miss; stored`. The warm response has `Cache-Status: edge; hit`. Match the request IDs from the responses against both logs.
+## Reproduce the browser benchmark
+
+Install **Go 1.23+**, **Node.js 20+ with npm**, and **Google Chrome** in its standard location. Clone the repository and run:
 
 ```sh
-docker compose logs --no-log-prefix --no-color edge
-docker compose logs --no-log-prefix --no-color origin
+npm ci
+npm run reproduce
 ```
 
-The first request ID should appear once at the edge as `MISS` and once at the origin for that path. The second should appear once at the edge as `HIT`. Check both response sizes and search the origin log for the warm request ID to verify that the origin received zero requests for it.
+`npm ci` installs the Playwright version pinned by the lockfile. The harness uses installed Google Chrome for H.264 playback. The media clips and hls.js are included. After dependency installation, the test runs over loopback with no external media downloads and requires no Docker. A full run uses 12 matched pairs for each of eight scenarios (192 plays). The duration depends on the host.
+
+`npm run reproduce -- 2` runs a short check with all eight scenarios. To run only the Go tests, use `npm test`. Values from a new run can vary with Chrome version, machine load and scheduling; the cache assertions check the expected behavior on every play.
+
+The command first runs the Go tests, then builds the edge and saves `runs.jsonl`, `pairs.csv` and `summary.json` in a unique `results/browser-…/` directory. Its header records Chrome and tool versions, and every play records timing, response headers, and origin paths. Failed trials are recorded before the run stops. Use `node benchmark/summarize.cjs path/to/runs.jsonl` to recompute the CSV and summary from a run.
+
+[Browser matrix results](docs/results/final/browser-matrix-summary.json)
+
+## Reproduce the HTTP catalog replay
+
+From the repository root, run:
 
 ```sh
-go test ./...
-docker compose down
+mkdir -p results
+go test -timeout 10m -run '^TestCatalogReplay$' -count=1 -v -args -catalog-replay-out results/catalog-replay.json
+python3 benchmark/catalog_summary.py results/catalog-replay.json
 ```
 
-## Compare cache policies
+This replay uses only Go and Python 3. It runs five matched traces for each of two catalog sizes and three cache policies, with a 32 MiB cache in every case. Each trace generates 144 viewer sessions with Zipf popularity (exponent 1.0), a reshuffle at the midpoint and a mix of early exits and longer views. The first 28 sessions warm the cache. The remaining 116 per seed contribute to the measurements. The harness sends actual loopback HTTP requests in the generated order and serves synthetic bodies at sizes measured from HLS clips.
 
-The default `startup-reserved` policy reserves 8 MiB for the first two media segments of each versioned rendition. The remaining 24 MiB holds playlists, initialization files, and later media segments. Each pool evicts its own least recently used objects.
+A start is fully cached when the playlist, initialization file and first segment all hit. Origin MB per view counts payload bytes measured independently at the origin and divides by measured sessions; MB is decimal. The opt-in improved fully cached starts in all five paired seeds for each catalog. The gain ranged from 8.6 to 17.2 percentage points for 12 titles and from 5.2 to 12.9 for 48 titles. Mean origin payload stayed within 0.002 MB per view of the segment-only policy in both cases. Against plain LRU the opt-in gave more fully cached starts and used more origin data per view.
 
-Select `lru` to use a single 32 MiB cache for the same workload. Changing the setting recreates the edge with an empty cache.
+For a quick check, add `-catalog-replay-seeds 1 -catalog-replay-sessions 32` after the output flag. The generated `catalog-paired.csv` keeps each paired case and `catalog-summary.json` gives policy means and the spread of the opt-in's changes across seeds.
 
-```sh
-CACHE_POLICY=lru docker compose up -d edge
-CACHE_POLICY=startup-reserved docker compose up -d edge
-```
+[Catalog replay results](docs/results/final/catalog-summary.json)
+
+## What is being compared
+
+- `startup-reserved` reserves an 8 MiB pool for the first two segments, within a 32 MiB cache. `startup+init-reserved` uses the same pool and also reserves the manifest and init object. Both are enabled through `CACHE_POLICY`.
+- The matrix crosses two versioned 720p VOD clips (CHARGE and Big Buck Bunny), 0 or 84 ms of application-level origin response delay, and 0 or 25 MiB of cache pressure.
+- Each trial starts a new Go edge and a new browser context, disables the Chrome HTTP cache and primes the manifest, init and segments 0–1. The pressure run then requests 25 distinct 1 MiB filler objects. Priming is outside the playback timer. Policies alternate within the matched trials.
+- First-frame time runs from `hls.loadSource` to Chrome's video-frame presentation timestamp. HTTP response headers and origin logs independently check the manifest, init and first segment. A positive paired difference (`existing minus opt-in`) means the opt-in is faster.
+- The separate Go test uses a scaled deterministic request trace and checks the HTTP status, body, cache decision and origin counts. It does not estimate browser timing.
+
+## Scope
+
+The Chrome benchmark covers two pre-encoded VOD clips, fixed priming and one local browser. Its 84 ms setting is an application response wait. The catalog replay tests generated viewing patterns and measures cache hits and origin traffic over loopback. The results apply to these workloads. Live playlist freshness and wide-area jitter remain open.

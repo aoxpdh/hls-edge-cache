@@ -1,0 +1,388 @@
+{
+ "rows": [
+  {
+   "condition": "cold",
+   "n": 20,
+   "w0_model": 10.0,
+   "predicted_ms": 560.0,
+   "fill_ms_median": 698.6085,
+   "fill_ms_min": 573.735,
+   "fill_ms_max": 744.366,
+   "fill_ms_p95": 742.123,
+   "abs_error_median_ms": 138.6085,
+   "cwnd_before_median": null,
+   "cwnd_after_median": 539.0,
+   "rwnd_limited_pct_median": 42.4
+  },
+  {
+   "condition": "warm-small",
+   "n": 20,
+   "w0_model": 10.0,
+   "predicted_ms": 480.0,
+   "fill_ms_median": 576.588,
+   "fill_ms_min": 488.639,
+   "fill_ms_max": 588.83,
+   "fill_ms_p95": 585.856,
+   "abs_error_median_ms": 96.58800000000002,
+   "cwnd_before_median": 10.0,
+   "cwnd_after_median": 535.0,
+   "rwnd_limited_pct_median": 37.3
+  },
+  {
+   "condition": "warm-large",
+   "n": 20,
+   "w0_model": 542.0,
+   "predicted_ms": 80.0,
+   "fill_ms_median": 165.355,
+   "fill_ms_min": 81.788,
+   "fill_ms_max": 289.549,
+   "fill_ms_p95": 250.838,
+   "abs_error_median_ms": 85.35499999999999,
+   "cwnd_before_median": 542.0,
+   "cwnd_after_median": 969.0,
+   "rwnd_limited_pct_median": 33.349999999999994
+  },
+  {
+   "condition": "idle",
+   "n": 20,
+   "w0_model": 10.0,
+   "predicted_ms": 480.0,
+   "fill_ms_median": 425.095,
+   "fill_ms_min": 415.286,
+   "fill_ms_max": 514.672,
+   "fill_ms_p95": 506.741,
+   "abs_error_median_ms": 54.905,
+   "cwnd_before_median": 548.5,
+   "cwnd_after_median": 563.0,
+   "rwnd_limited_pct_median": 24.5
+  }
+ ],
+ "captures": {
+  "idle-ssai1-r0.pcap": {
+   "new_connection": false,
+   "rounds": [
+    {
+     "start_ms": 85.0,
+     "bytes": 13283,
+     "retrans": 0,
+     "segments": 9
+    },
+    {
+     "start_ms": 169.4,
+     "bytes": 28960,
+     "retrans": 0,
+     "segments": 20
+    },
+    {
+     "start_ms": 252.3,
+     "bytes": 57920,
+     "retrans": 0,
+     "segments": 40
+    },
+    {
+     "start_ms": 334.9,
+     "bytes": 115840,
+     "retrans": 0,
+     "segments": 80
+    },
+    {
+     "start_ms": 420.6,
+     "bytes": 231680,
+     "retrans": 0,
+     "segments": 160
+    },
+    {
+     "start_ms": 505.6,
+     "bytes": 316923,
+     "retrans": 0,
+     "segments": 219
+    }
+   ],
+   "last_byte_ms": 505.7,
+   "retransmissions": 0
+  },
+  "cold-ssai1-r0.pcap": {
+   "new_connection": true,
+   "rounds": [
+    {
+     "start_ms": 83.4,
+     "bytes": 13283,
+     "retrans": 0,
+     "segments": 9
+    },
+    {
+     "start_ms": 164.2,
+     "bytes": 28960,
+     "retrans": 0,
+     "segments": 20
+    },
+    {
+     "start_ms": 245.2,
+     "bytes": 57920,
+     "retrans": 0,
+     "segments": 40
+    },
+    {
+     "start_ms": 326.1,
+     "bytes": 98560,
+     "retrans": 0,
+     "segments": 68
+    },
+    {
+     "start_ms": 407.0,
+     "bytes": 171776,
+     "retrans": 0,
+     "segments": 119
+    },
+    {
+     "start_ms": 488.1,
+     "bytes": 388064,
+     "retrans": 0,
+     "segments": 268
+    },
+    {
+     "start_ms": 570.0,
+     "bytes": 6043,
+     "retrans": 0,
+     "segments": 4
+    }
+   ],
+   "last_byte_ms": 570.0,
+   "retransmissions": 0
+  },
+  "warm-large-ssai1-r0.pcap": {
+   "new_connection": false,
+   "rounds": [
+    {
+     "start_ms": 81.9,
+     "bytes": 194283,
+     "retrans": 0,
+     "segments": 134
+    },
+    {
+     "start_ms": 165.3,
+     "bytes": 390960,
+     "retrans": 0,
+     "segments": 270
+    },
+    {
+     "start_ms": 287.6,
+     "bytes": 179363,
+     "retrans": 0,
+     "segments": 124
+    }
+   ],
+   "last_byte_ms": 287.6,
+   "retransmissions": 0
+  },
+  "warm-small-ssai1-r0.pcap": {
+   "new_connection": false,
+   "rounds": [
+    {
+     "start_ms": 80.7,
+     "bytes": 13283,
+     "retrans": 0,
+     "segments": 9
+    },
+    {
+     "start_ms": 161.7,
+     "bytes": 28960,
+     "retrans": 0,
+     "segments": 20
+    },
+    {
+     "start_ms": 243.1,
+     "bytes": 57920,
+     "retrans": 0,
+     "segments": 40
+    },
+    {
+     "start_ms": 327.7,
+     "bytes": 115840,
+     "retrans": 0,
+     "segments": 80
+    },
+    {
+     "start_ms": 409.2,
+     "bytes": 165248,
+     "retrans": 0,
+     "segments": 114
+    },
+    {
+     "start_ms": 490.0,
+     "bytes": 333184,
+     "retrans": 0,
+     "segments": 230
+    },
+    {
+     "start_ms": 572.2,
+     "bytes": 50171,
+     "retrans": 0,
+     "segments": 35
+    }
+   ],
+   "last_byte_ms": 572.2,
+   "retransmissions": 0
+  },
+  "idle-ssai1-r1.pcap": {
+   "new_connection": false,
+   "rounds": [
+    {
+     "start_ms": 86.2,
+     "bytes": 13283,
+     "retrans": 0,
+     "segments": 9
+    },
+    {
+     "start_ms": 170.7,
+     "bytes": 28960,
+     "retrans": 0,
+     "segments": 20
+    },
+    {
+     "start_ms": 255.2,
+     "bytes": 57920,
+     "retrans": 0,
+     "segments": 40
+    },
+    {
+     "start_ms": 341.6,
+     "bytes": 115840,
+     "retrans": 0,
+     "segments": 80
+    },
+    {
+     "start_ms": 428.5,
+     "bytes": 231680,
+     "retrans": 0,
+     "segments": 160
+    },
+    {
+     "start_ms": 513.3,
+     "bytes": 316923,
+     "retrans": 0,
+     "segments": 219
+    }
+   ],
+   "last_byte_ms": 513.5,
+   "retransmissions": 0
+  },
+  "cold-ssai1-r1.pcap": {
+   "new_connection": true,
+   "rounds": [
+    {
+     "start_ms": 80.7,
+     "bytes": 13283,
+     "retrans": 0,
+     "segments": 9
+    },
+    {
+     "start_ms": 162.4,
+     "bytes": 28960,
+     "retrans": 0,
+     "segments": 20
+    },
+    {
+     "start_ms": 242.9,
+     "bytes": 57920,
+     "retrans": 0,
+     "segments": 40
+    },
+    {
+     "start_ms": 324.2,
+     "bytes": 98464,
+     "retrans": 0,
+     "segments": 68
+    },
+    {
+     "start_ms": 405.7,
+     "bytes": 98464,
+     "retrans": 0,
+     "segments": 68
+    },
+    {
+     "start_ms": 489.2,
+     "bytes": 295392,
+     "retrans": 0,
+     "segments": 204
+    }
+   ],
+   "last_byte_ms": 489.2,
+   "retransmissions": 0
+  },
+  "warm-small-ssai1-r1.pcap": {
+   "new_connection": false,
+   "rounds": [
+    {
+     "start_ms": 81.0,
+     "bytes": 13283,
+     "retrans": 0,
+     "segments": 9
+    },
+    {
+     "start_ms": 161.5,
+     "bytes": 28960,
+     "retrans": 0,
+     "segments": 20
+    },
+    {
+     "start_ms": 243.0,
+     "bytes": 57920,
+     "retrans": 0,
+     "segments": 40
+    },
+    {
+     "start_ms": 323.5,
+     "bytes": 98560,
+     "retrans": 0,
+     "segments": 68
+    },
+    {
+     "start_ms": 405.2,
+     "bytes": 98176,
+     "retrans": 0,
+     "segments": 68
+    },
+    {
+     "start_ms": 485.7,
+     "bytes": 314216,
+     "retrans": 0,
+     "segments": 217
+    },
+    {
+     "start_ms": 571.2,
+     "bytes": 153491,
+     "retrans": 0,
+     "segments": 106
+    }
+   ],
+   "last_byte_ms": 571.3,
+   "retransmissions": 0
+  },
+  "warm-large-ssai1-r1.pcap": {
+   "new_connection": false,
+   "rounds": [
+    {
+     "start_ms": 84.5,
+     "bytes": 197179,
+     "retrans": 0,
+     "segments": 136
+    },
+    {
+     "start_ms": 164.8,
+     "bytes": 396752,
+     "retrans": 0,
+     "segments": 274
+    },
+    {
+     "start_ms": 249.6,
+     "bytes": 170675,
+     "retrans": 0,
+     "segments": 118
+    }
+   ],
+   "last_byte_ms": 249.7,
+   "retransmissions": 0
+  }
+ }
+}

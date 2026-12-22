@@ -55,6 +55,15 @@ func (c *byteCache) add(path string, body []byte) bool {
 	return true
 }
 
+// evict drops path from the cache if it is there.
+func (c *byteCache) evict(path string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if element, ok := c.entries[path]; ok {
+		c.remove(element)
+	}
+}
+
 func (c *byteCache) remove(element *list.Element) {
 	entry := c.recent.Remove(element).(cacheEntry)
 	delete(c.entries, entry.path)

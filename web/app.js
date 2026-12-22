@@ -34,6 +34,15 @@
     },
   };
 
+  const timelineEl = document.getElementById('timeline');
+  const TIMELINE_ROWS = 10;
+  const burst = {
+    viewers: document.getElementById('burst-viewers'),
+    on: document.getElementById('burst-on'),
+    off: document.getElementById('burst-off'),
+    status: document.getElementById('burst-status'),
+  };
+
   const Hls = window.Hls;
   const hasFrameCallback =
     typeof HTMLVideoElement !== 'undefined' &&
@@ -55,7 +64,7 @@
 
   async function showLocations() {
     try {
-      const response = await fetch('/locations.json');
+      const response = await fetch('/locations.json?v=2');
       if (!response.ok) return;
       const locations = await response.json();
       for (const route of Object.keys(routes)) {
@@ -92,25 +101,118 @@
       summaries[name] = summary;
       route.card.classList.toggle('is-current', current?.route === name);
       route.frame.textContent = summary ? formatMs(summary.median) : '—';
-      route.requests.textContent = summary ? `${samples.at(-1).originRequests}건` : '—';
-      route.samplesEl.textContent = `측정 ${samples.length}회`;
+      route.requests.textContent = summary ? String(samples.at(-1).originRequests) : '—';
+      route.samplesEl.textContent = `${samples.length} ${samples.length === 1 ? 'run' : 'runs'}`;
       if (samples.length > 1) {
         route.samplesEl.textContent += ` · ${summary.min.toFixed(1)}–${formatMs(summary.max)}`;
       }
     }
 
     if (Object.values(routes).some(route => route.samples.length < MIN_COMPARISON_RUNS)) {
-      comparisonEl.textContent = '두 재생 버튼을 각각 3번 이상 눌러 시간을 비교해 보세요.';
+      comparisonEl.textContent = `Run each route at least ${MIN_COMPARISON_RUNS} times to compare.`;
       return;
     }
     const { origin, cache } = summaries;
     if (origin.min <= cache.max && cache.min <= origin.max) {
-      comparisonEl.textContent = '걸린 시간의 범위가 겹쳐요. 재생할 때마다 더 빠른 방법이 달라질 수 있어요.';
+      comparisonEl.textContent = 'The measured ranges overlap. Either route can be faster on a given run.';
       return;
     }
     const difference = origin.median - cache.median;
-    const faster = difference > 0 ? '캐시' : '원본';
-    comparisonEl.textContent = `이번 측정에서는 ${faster}에서 재생할 때 첫 화면이 ${formatMs(Math.abs(difference))} 더 빨리 떴어요.`;
+    const faster = difference > 0 ? 'Edge cache' : 'Origin';
+    comparisonEl.textContent = `${faster} reached the first frame ${formatMs(Math.abs(difference))} sooner at the median.`;
+  }
+
+  // ---- Request timeline ---------------------------------------------------
+
+  function classify(cacheStatus) {
+    if (!cacheStatus) return ['badge--origin', 'no Cache-Status'];
+    if (cacheStatus === 'edge; hit') return ['badge--hit', 'HIT · edge memory'];
+    if (cacheStatus.includes('collapsed')) return ['badge--collapsed', 'COLLAPSED · shared fill'];
+    if (cacheStatus.includes('fwd=bypass')) return ['badge--origin', 'ORIGIN · forwarded'];
+    if (cacheStatus.includes('stored')) return ['badge--miss', 'MISS · fetched and stored'];
+    return ['badge--miss', 'MISS · fetched'];
+  }
+
+  function cell(text, className) {
+    const span = document.createElement('span');
+    span.textContent = text;
+    if (className) span.className = className;
+    return span;
+  }
+
+  function renderTimeline(attempt) {
+    if (!attempt || current !== attempt) return;
+    const rows = attempt.requests.filter(req => req.end !== null).sort((a, b) => a.begin - b.begin);
+    timelineEl.replaceChildren();
+    let frameShown = false;
+    for (const req of rows.slice(0, TIMELINE_ROWS)) {
+      if (!frameShown && attempt.firstFrameAt !== null && req.begin > attempt.firstFrameAt) {
+        timelineEl.append(frameRow(attempt));
+        frameShown = true;
+      }
+      const [badgeClass, label] = classify(req.cacheStatus);
+      const li = document.createElement('li');
+      li.append(
+        cell(req.name),
+        cell(label, `badge ${badgeClass}`),
+        cell(`${Math.max(0, req.end - attempt.startAt).toFixed(0)} ms`, 'num'),
+        cell(req.bytes ? `${(req.bytes / 1024).toFixed(req.bytes < 10240 ? 1 : 0)} kB` : '—', 'num'),
+      );
+      timelineEl.append(li);
+    }
+    if (!frameShown && attempt.firstFrameAt !== null) timelineEl.append(frameRow(attempt));
+    if (rows.length > TIMELINE_ROWS) {
+      timelineEl.append(Object.assign(document.createElement('li'), {
+        className: 'timeline-empty',
+        textContent: `…and ${rows.length - TIMELINE_ROWS} more segment requests during playback.`,
+      }));
+    }
+    if (rows.length === 0) {
+      timelineEl.append(Object.assign(document.createElement('li'), {
+        className: 'timeline-empty', textContent: 'Waiting for the first request…',
+      }));
+    }
+  }
+
+  function frameRow(attempt) {
+    return Object.assign(document.createElement('li'), {
+      className: 'timeline-frame',
+      textContent: `First frame on screen at ${attempt.firstFrameMs.toFixed(0)} ms`,
+    });
+  }
+
+  // ---- Many viewers at once -----------------------------------------------
+
+  function showBurst(result) {
+    const mode = result.collapse ? 'on' : 'off';
+    document.getElementById(`burst-${mode}-origin`).textContent = `${result.origin_requests} of ${result.viewers}`;
+    document.getElementById(`burst-${mode}-median`).textContent = formatMs(result.median_ms);
+    document.getElementById(`burst-${mode}-slowest`).textContent = formatMs(result.slowest_ms);
+  }
+
+  async function runBurst(collapse) {
+    const viewers = burst.viewers.value;
+    burst.on.disabled = burst.off.disabled = true;
+    burst.status.textContent = `${viewers} viewers are requesting segment 20…`;
+    try {
+      const response = await fetch(`/demo/burst?viewers=${viewers}&collapse=${collapse ? 'on' : 'off'}`, { method: 'POST' });
+      if (response.status === 429) {
+        const wait = response.headers.get('Retry-After') || '10';
+        burst.status.textContent = `Another burst just ran. Try again in ${wait} s.`;
+        return;
+      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const result = await response.json();
+      showBurst(result);
+      const failed = result.failed ? ` ${result.failed} failed.` : '';
+      burst.status.textContent = collapse
+        ? `The origin served ${result.origin_requests} request; ${result.collapsed} viewers waited for that copy.${failed}`
+        : `Each of the ${result.viewers} viewers made its own origin request.${failed}`;
+    } catch (err) {
+      burst.status.textContent = `The burst did not run (${err.message}).`;
+    } finally {
+      setTimeout(() => { burst.on.disabled = burst.off.disabled = false; }, 1000);
+    }
   }
 
   // ---- Helpers ------------------------------------------------------------
@@ -181,13 +283,21 @@
         if (xhr.readyState === XMLHttpRequest.UNSENT) xhr.open('GET', url, true);
         xhr.setRequestHeader(PLAYBACK_ID_HEADER, attempt.playbackId);
         if (attempt.route === 'origin') xhr.setRequestHeader('X-Cache-Mode', 'bypass');
+        const entry = { name: url.split('?')[0].split('/').pop(), begin: performance.now(), end: null, cacheStatus: null, bytes: 0 };
+        attempt.requests.push(entry);
         xhr.addEventListener('readystatechange', function trackOriginResponse() {
           if (xhr.readyState < XMLHttpRequest.HEADERS_RECEIVED) return;
           xhr.removeEventListener('readystatechange', trackOriginResponse);
           const cacheStatus = xhr.getResponseHeader('Cache-Status');
+          entry.cacheStatus = cacheStatus;
           if (cacheStatus?.includes('fwd=') && attempt.firstFrameMs === null) {
             attempt.originResponses.push(performance.now());
           }
+        });
+        xhr.addEventListener('loadend', () => {
+          entry.end = performance.now();
+          entry.bytes = Number(xhr.getResponseHeader('Content-Length')) || 0;
+          renderTimeline(attempt);
         });
       },
     });
@@ -215,11 +325,13 @@
     if (!isCurrent(attempt) || attempt.firstFrameMs !== null || attempt.error !== null) return;
     clearTimeout(attempt.timeoutId);
     attempt.firstFrameMs = Math.max(0, Math.round((frameTime - attempt.startAt) * 10) / 10);
+    attempt.firstFrameAt = frameTime;
+    renderTimeline(attempt);
     const originRequests = attempt.originResponses.filter(time => time <= frameTime).length;
     const route = routes[attempt.route];
     route.samples.push({ firstFrameMs: attempt.firstFrameMs, originRequests });
     publishResult(attempt.playbackId, attempt.firstFrameMs, null);
-    setStatus(video.paused ? 'paused' : 'playing', video.paused ? '일시 정지' : '재생 중');
+    setStatus(video.paused ? 'paused' : 'playing', video.paused ? 'Paused' : 'Playing');
     renderResults();
   }
 
@@ -266,10 +378,10 @@
     const update = (state, text) => () => {
       if (isCurrent(attempt) && attempt.firstFrameMs !== null && attempt.error === null) setStatus(state, text);
     };
-    video.addEventListener('playing', update('playing', '재생 중'), { signal });
-    video.addEventListener('pause', update('paused', '일시 정지'), { signal });
-    video.addEventListener('waiting', update('loading', '영상 불러오는 중…'), { signal });
-    video.addEventListener('ended', update('paused', '재생 완료'), { signal });
+    video.addEventListener('playing', update('playing', 'Playing'), { signal });
+    video.addEventListener('pause', update('paused', 'Paused'), { signal });
+    video.addEventListener('waiting', update('loading', 'Buffering…'), { signal });
+    video.addEventListener('ended', update('paused', 'Playback ended'), { signal });
     video.addEventListener(
       'error',
       () => {
@@ -289,6 +401,8 @@
       route: routeName,
       startAt: null,
       originResponses: [],
+      requests: [],
+      firstFrameAt: null,
       active: true,
       firstFrameMs: null,
       error: null,
@@ -304,29 +418,29 @@
     playbackIdEl.textContent = attempt.playbackId;
 
     if (!Hls) {
-      fail(attempt, '플레이어를 불러오지 못했어요. 페이지를 새로고침해 주세요.');
+      fail(attempt, 'Could not load the player. Refresh the page to retry.');
       return;
     }
     if (!Hls.isSupported()) {
-      fail(attempt, '이 브라우저에서 영상을 재생할 수 없어요.');
+      fail(attempt, 'This browser does not support HLS playback in this player.');
       return;
     }
 
     if (routeName === 'cache') {
-      setStatus('loading', '캐시에 영상을 준비하는 중…');
-      attempt.timeoutId = setTimeout(() => fail(attempt, '캐시 준비 시간이 초과됐어요.'), FIRST_FRAME_TIMEOUT_MS);
+      setStatus('loading', 'Warming the edge cache…');
+      attempt.timeoutId = setTimeout(() => fail(attempt, 'The edge cache took too long to warm.'), FIRST_FRAME_TIMEOUT_MS);
       try {
         const response = await fetch('/demo/warm', { method: 'POST', signal: attempt.listeners.signal });
         if (!response.ok) throw new Error('cache warming failed');
       } catch {
-        if (isCurrent(attempt)) fail(attempt, '캐시를 준비하지 못했어요. 다시 시도해 주세요.');
+        if (isCurrent(attempt)) fail(attempt, 'Could not warm the edge cache. Try again.');
         return;
       }
       if (!isCurrent(attempt) || attempt.error) return;
       clearTimeout(attempt.timeoutId);
     }
 
-    setStatus('loading', '재생을 준비하는 중…');
+    setStatus('loading', 'Preparing the player…');
     video.controls = true;
     watchPlaybackState(attempt);
 
@@ -336,7 +450,7 @@
     session.attempt = attempt;
     const hls = session.hls;
     attempt.hls = hls;
-    attempt.timeoutId = setTimeout(() => fail(attempt, '플레이어 준비 시간이 초과됐어요.'), FIRST_FRAME_TIMEOUT_MS);
+    attempt.timeoutId = setTimeout(() => fail(attempt, 'The player took too long to initialize.'), FIRST_FRAME_TIMEOUT_MS);
     const canceled = new Promise(resolve => {
       attempt.listeners.signal.addEventListener('abort', resolve, { once: true });
     });
@@ -344,16 +458,16 @@
       if (!pending) hls.attachMedia(video);
       await Promise.race([session.ready, canceled]);
     } catch {
-      fail(attempt, '플레이어를 준비하지 못했어요. 다시 시도해 주세요.');
+      fail(attempt, 'Could not initialize the player. Try again.');
       return;
     }
     if (!isCurrent(attempt) || attempt.error) return;
     clearTimeout(attempt.timeoutId);
 
-    setStatus('loading', '첫 화면을 불러오는 중…');
+    setStatus('loading', 'Loading the first frame…');
     watchFirstFrame(attempt);
     attempt.timeoutId = setTimeout(() => {
-      fail(attempt, '첫 화면을 불러오는 데 시간이 너무 오래 걸렸어요.');
+      fail(attempt, 'Timed out waiting for the first frame.');
     }, FIRST_FRAME_TIMEOUT_MS);
 
     attempt.startAt = performance.now();
@@ -365,7 +479,7 @@
         // AbortError means the load was interrupted (restart or teardown);
         // real failures surface through the hls.js or media error paths.
         if (err && err.name === 'AbortError') return;
-        fail(attempt, '재생을 시작하지 못했어요. 다시 시도해 주세요.');
+        fail(attempt, 'Could not start playback. Try again.');
       });
     }
   }
@@ -374,12 +488,14 @@
 
   publishResult(null, null, null);
 
-  if (!hasFrameCallback) aboutEl.textContent += ' 이 브라우저에서는 첫 화면 시간이 대략적인 값이에요.';
-  if (!Hls) setStatus('error', '플레이어를 불러오지 못했어요.');
+  if (!hasFrameCallback) aboutEl.textContent += ' First-frame timing is approximate in this browser.';
+  if (!Hls) setStatus('error', 'Could not load the player.');
 
   for (const [name, route] of Object.entries(routes)) {
     route.button.addEventListener('click', () => start(name));
   }
+  burst.on.addEventListener('click', () => runBurst(true));
+  burst.off.addEventListener('click', () => runBurst(false));
   renderResults();
   prepareMedia();
   showLocations();

@@ -15,11 +15,14 @@ const (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "simulate" {
+		os.Exit(runSimulation(os.Args[2:], os.Stdout))
+	}
 	origin, err := parseOrigin(envOr("ORIGIN_URL", "http://origin:8080"))
 	if err != nil {
 		log.Fatal(err)
 	}
-	startupCapacity, err := startupBytes(envOr("CACHE_POLICY", "startup-reserved"))
+	startupCapacity, protectInit, err := startupPolicy(envOr("CACHE_POLICY", "startup-reserved"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -27,6 +30,14 @@ func main() {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	edge := newEdge(origin, transport, envOr("WEB_ROOT", "web"), cacheCapacity, startupCapacity, os.Stdout)
+	edge.protectStartupInit = protectInit
+	switch envOr("COALESCE", "on") {
+	case "on":
+	case "off":
+		edge.noCollapse = true
+	default:
+		log.Fatal("COALESCE must be on or off")
+	}
 	server := &http.Server{
 		Addr:              envOr("LISTEN_ADDR", ":8080"),
 		Handler:           edge,
@@ -37,14 +48,16 @@ func main() {
 	}
 }
 
-func startupBytes(policy string) (int, error) {
+func startupPolicy(policy string) (capacity int, protectInit bool, err error) {
 	switch policy {
 	case "startup-reserved":
-		return startupCacheCapacity, nil
+		return startupCacheCapacity, false, nil
+	case "startup+init-reserved":
+		return startupCacheCapacity, true, nil
 	case "lru":
-		return 0, nil
+		return 0, false, nil
 	default:
-		return 0, errors.New("CACHE_POLICY must be startup-reserved or lru")
+		return 0, false, errors.New("CACHE_POLICY must be lru, startup-reserved, or startup+init-reserved")
 	}
 }
 
